@@ -15,6 +15,8 @@ import 'services/navigation_service.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/main_screen.dart';
 import 'screens/update_screen.dart';
+import 'screens/username_setup_screen.dart';
+import 'screens/onboarding_screen.dart';
 
 class AppDistribution {
   static const MethodChannel _channel =
@@ -81,7 +83,10 @@ class StaffChatApp extends StatelessWidget {
 }
 
 class AuthWrapper extends StatelessWidget {
-  const AuthWrapper({super.key});
+  /// Tab to open for players and agents, e.g. when launched from a notification.
+  final MainTab initialTab;
+
+  const AuthWrapper({super.key, this.initialTab = MainTab.home});
 
   static final Future<bool> _shouldUseCustomUpdateFuture =
       AppDistribution.shouldUseCustomUpdate();
@@ -109,9 +114,18 @@ class AuthWrapper extends StatelessWidget {
         if (authProvider.isAuthenticated) {
           if (authProvider.isStaff) {
             return const DashboardScreen();
-          } else {
-            return const MainScreen();
           }
+          final user = authProvider.user!;
+          if (!user.isPlayer) {
+            return MainScreen(initialTab: initialTab);
+          }
+          if (user.needsUsernameSetup) {
+            return const UsernameSetupScreen();
+          }
+          return OnboardingGate(
+            key: ValueKey(user.id),
+            child: MainScreen(initialTab: initialTab),
+          );
         }
 
         return const LoginScreen();

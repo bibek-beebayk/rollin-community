@@ -10,6 +10,8 @@ import '../providers/chat_provider.dart';
 import '../screens/chat_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/main_screen.dart';
+import '../main.dart' show AuthWrapper;
+import '../utils/notification_link.dart';
 import 'navigation_service.dart';
 
 /// Top-level handler for background messages (must be top-level function).
@@ -111,24 +113,6 @@ class NotificationService {
     }
   }
 
-  static int? _extractRoomId(RemoteMessage message) {
-    final data = message.data;
-    final dynamic roomIdRaw = data['room_id'];
-    if (roomIdRaw != null) {
-      final parsed = int.tryParse(roomIdRaw.toString());
-      if (parsed != null) return parsed;
-    }
-
-    final link = data['link']?.toString() ?? '';
-    if (link.isNotEmpty) {
-      final match = RegExp(r'/chat/(\d+)').firstMatch(link);
-      if (match != null) {
-        return int.tryParse(match.group(1)!);
-      }
-    }
-    return null;
-  }
-
   static Future<void> _handleNotificationTap(
       RemoteMessage message, ApiClient apiClient) async {
     final tapKey = message.messageId ??
@@ -148,7 +132,7 @@ class NotificationService {
     final chatProvider = context.read<ChatProvider>();
     if (!authProvider.isAuthenticated) return;
 
-    final roomId = _extractRoomId(message);
+    final roomId = roomIdFromPushData(message.data);
 
     if (authProvider.isStaff) {
       try {
@@ -190,12 +174,28 @@ class NotificationService {
       return;
     }
 
-    // Player/Agent: open chat interface directly.
+    // Player/Agent: open the chat tab, then the room if we can find it.
+    // Going through AuthWrapper keeps logout and the first-run screens working.
     navState.pushAndRemoveUntil(
       MaterialPageRoute(
-        builder: (_) => const MainScreen(initialIndex: 2),
+        builder: (_) => const AuthWrapper(initialTab: MainTab.chat),
       ),
       (route) => false,
+    );
+
+    if (roomId == null || (authProvider.user?.needsUsernameSetup ?? false)) {
+      return;
+    }
+    try {
+      await chatProvider.fetchActiveChats(authProvider.apiClient);
+    } catch (_) {
+      return; // The chat tab is already open.
+    }
+    final idx = chatProvider.activeChats.indexWhere((r) => r.id == roomId);
+    if (idx == -1) return;
+    final room = chatProvider.activeChats[idx];
+    navState.push(
+      MaterialPageRoute(builder: (_) => ChatScreen(room: room)),
     );
   }
 }

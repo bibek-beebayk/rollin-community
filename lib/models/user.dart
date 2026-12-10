@@ -10,6 +10,7 @@ class User {
   final String? profilePicture;
   final String agentAvailability;
   final String agentStatusNote;
+  final bool needsUsernameSetup;
 
   User({
     required this.id,
@@ -22,6 +23,7 @@ class User {
     this.profilePicture,
     this.agentAvailability = 'online',
     this.agentStatusNote = '',
+    this.needsUsernameSetup = false,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -39,6 +41,7 @@ class User {
       profilePicture: json['profile_picture'] ?? json['avatar'],
       agentAvailability: json['agent_availability'] ?? 'online',
       agentStatusNote: json['agent_status_note'] ?? '',
+      needsUsernameSetup: json['needs_username_setup'] == true,
     );
   }
 
@@ -61,6 +64,7 @@ class User {
       'profile_picture': profilePicture,
       'agent_availability': agentAvailability,
       'agent_status_note': agentStatusNote,
+      'needs_username_setup': needsUsernameSetup,
     };
   }
 

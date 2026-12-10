@@ -256,6 +256,7 @@ class AuthProvider with ChangeNotifier {
         profilePicture: _user!.profilePicture,
         agentAvailability: _user!.agentAvailability,
         agentStatusNote: _user!.agentStatusNote,
+        needsUsernameSetup: _user!.needsUsernameSetup,
       );
       notifyListeners();
     } else {
@@ -327,6 +328,17 @@ class AuthProvider with ChangeNotifier {
       }
       rethrow;
     }
+  }
+
+  /// Sets the community username for accounts created without choosing one.
+  Future<void> updateUsername(String username) async {
+    final response = await _apiClient.post(
+      '/api/auth/username/',
+      body: {'username': username},
+    );
+    final data = response['data'] ?? response;
+    _user = User.fromJson(data['user'] ?? data);
+    notifyListeners();
   }
 
   Future<void> updateProfilePicture(String filePath) async {

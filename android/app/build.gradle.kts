@@ -56,33 +56,42 @@ android {
         }
     }
 
+    // The release key is only needed for release builds, so debug and profile
+    // builds work without android/key.properties.
+    val hasReleaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+        .none { keystoreProperties.getProperty(it).isNullOrBlank() }
+
     signingConfigs {
-        create("release") {
-            val storeFilePath = keystoreProperties.getProperty("storeFile")
-            val storePasswordValue = keystoreProperties.getProperty("storePassword")
-            val keyAliasValue = keystoreProperties.getProperty("keyAlias")
-            val keyPasswordValue = keystoreProperties.getProperty("keyPassword")
-
-            if (storeFilePath.isNullOrBlank() ||
-                storePasswordValue.isNullOrBlank() ||
-                keyAliasValue.isNullOrBlank() ||
-                keyPasswordValue.isNullOrBlank()
-            ) {
-                throw GradleException(
-                    "Missing release signing config. Define storeFile, storePassword, keyAlias, and keyPassword in android/key.properties."
-                )
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
             }
-
-            storeFile = file(storeFilePath)
-            storePassword = storePasswordValue
-            keyAlias = keyAliasValue
-            keyPassword = keyPasswordValue
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+
+    if (!hasReleaseSigning) {
+        val appProject = project
+        gradle.taskGraph.whenReady {
+            val buildsRelease = allTasks.any {
+                it.project == appProject && it.name.endsWith("Release") &&
+                    (it.name.startsWith("assemble") || it.name.startsWith("bundle") || it.name.startsWith("package"))
+            }
+            if (buildsRelease) {
+                throw GradleException(
+                    "Missing release signing config. Define storeFile, storePassword, keyAlias, and keyPassword in android/key.properties."
+                )
+            }
         }
     }
 

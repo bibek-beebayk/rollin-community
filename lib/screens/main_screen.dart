@@ -9,26 +9,30 @@ import 'post_feed_screen.dart';
 import 'support_chat_tab.dart';
 import 'agent_chat_hub_tab.dart';
 import 'settings_screen.dart';
+import 'games_screen.dart';
+import 'profile_screen.dart';
+
+enum MainTab { home, games, posts, chat, profile, settings }
 
 class MainScreen extends StatefulWidget {
-  final int initialIndex;
+  final MainTab initialTab;
 
-  const MainScreen({super.key, this.initialIndex = 0});
+  const MainScreen({super.key, this.initialTab = MainTab.home});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
 }
 
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
-  int _currentIndex = 0;
+  MainTab _currentTab = MainTab.home;
   bool _chatInitialized = false;
   bool _chatTabLoaded = false;
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
-    if (_currentIndex == 2) {
+    _currentTab = widget.initialTab;
+    if (_currentTab == MainTab.chat) {
       _chatTabLoaded = true;
     }
     WidgetsBinding.instance.addObserver(this);
@@ -70,7 +74,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     try {
       await authProvider.apiClient.loadTokens();
       await chatProvider.fetchActiveChats(authProvider.apiClient);
-      chatProvider.setChatTabActive(_currentIndex == 2);
+      chatProvider.setChatTabActive(_currentTab == MainTab.chat);
 
       final token = authProvider.apiClient.accessToken;
       if (token != null && token.isNotEmpty) {
@@ -132,18 +136,18 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 
-  void _handleNavTap(int index, ChatProvider chatProvider) {
-    if (index == 2 && !_chatTabLoaded) {
+  void _handleNavTap(MainTab tab, ChatProvider chatProvider) {
+    if (tab == MainTab.chat && !_chatTabLoaded) {
       _chatTabLoaded = true;
     }
     setState(() {
-      _currentIndex = index;
+      _currentTab = tab;
     });
-    chatProvider.setChatTabActive(index == 2);
-    if (index == 0) {
+    chatProvider.setChatTabActive(tab == MainTab.chat);
+    if (tab == MainTab.home) {
       _refreshUnreadCounts();
     }
-    if (index == 2) {
+    if (tab == MainTab.chat) {
       // User entered Chat tab: keep unread counts for other conversations.
       // Only the currently opened room should be acknowledged as read.
       final userId = context.read<AuthProvider>().user?.id;
@@ -161,47 +165,120 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Widget _buildNavItem({
     required IconData icon,
     required IconData activeIcon,
+    required String label,
     required bool selected,
     required VoidCallback onTap,
     int unreadCount = 0,
   }) {
+    final color = selected ? Colors.white : Colors.white60;
     return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          margin: const EdgeInsets.symmetric(horizontal: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-          decoration: BoxDecoration(
-            color: selected
-                ? Colors.white.withValues(alpha: 0.08)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                height: 2,
-                width: selected ? 18 : 0,
-                margin: const EdgeInsets.only(bottom: 4),
-                decoration: BoxDecoration(
-                  color: AppTheme.accent.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(2),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+            decoration: BoxDecoration(
+              color: selected
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  height: 2,
+                  width: selected ? 18 : 0,
+                  margin: const EdgeInsets.only(bottom: 4),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accent.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ),
-              _buildChatTabIcon(
-                icon: selected ? activeIcon : icon,
-                unreadCount: unreadCount,
-              ),
-            ],
+                IconTheme.merge(
+                  data: IconThemeData(color: color),
+                  child: _buildChatTabIcon(
+                    icon: selected ? activeIcon : icon,
+                    unreadCount: unreadCount,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 10, color: color),
+                ),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  /// Players get the same five tabs as the website; agents keep their four.
+  List<MainTab> _tabsFor(bool isPlayer) => isPlayer
+      ? const [
+          MainTab.home,
+          MainTab.games,
+          MainTab.posts,
+          MainTab.chat,
+          MainTab.profile,
+        ]
+      : const [MainTab.home, MainTab.posts, MainTab.chat, MainTab.settings];
+
+  Widget _buildTabBody(MainTab tab, bool useChatHub) {
+    switch (tab) {
+      case MainTab.home:
+        return const HomeScreen();
+      case MainTab.games:
+        return const GamesScreen();
+      case MainTab.posts:
+        return const PostFeedScreen();
+      case MainTab.chat:
+        if (!_chatTabLoaded) return const SizedBox.shrink();
+        return useChatHub ? const AgentChatHubTab() : const SupportChatTab();
+      case MainTab.profile:
+        return const ProfileScreen();
+      case MainTab.settings:
+        return const SettingsScreen();
+    }
+  }
+
+  Widget _navItemFor(MainTab tab, bool isPlayer, ChatProvider chatProvider,
+      int unreadCount) {
+    final (icon, activeIcon, label) = switch (tab) {
+      MainTab.home => (Icons.home_outlined, Icons.home, 'Home'),
+      MainTab.games => (
+          Icons.sports_esports_outlined,
+          Icons.sports_esports,
+          'Games'
+        ),
+      MainTab.posts => (Icons.article_outlined, Icons.article, 'Posts'),
+      MainTab.chat => (
+          Icons.chat_bubble_outline,
+          Icons.chat_bubble,
+          isPlayer ? 'Community' : 'Chats'
+        ),
+      MainTab.profile => (Icons.person_outline, Icons.person, 'Profile'),
+      MainTab.settings => (Icons.settings_outlined, Icons.settings, 'Settings'),
+    };
+    return _buildNavItem(
+      icon: icon,
+      activeIcon: activeIcon,
+      label: label,
+      selected: _currentTab == tab,
+      unreadCount: tab == MainTab.chat ? unreadCount : 0,
+      onTap: () => _handleNavTap(tab, chatProvider),
     );
   }
 
@@ -209,20 +286,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
     final user = authProvider.user;
-    final useChatHubForUser = (user?.isAgent ?? false) || (user?.isPlayer ?? false);
+    final isPlayer = user?.isPlayer ?? false;
+    final useChatHubForUser = (user?.isAgent ?? false) || isPlayer;
+    final tabs = _tabsFor(isPlayer);
+    final index = tabs.indexOf(_currentTab);
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: IndexedStack(
-        index: _currentIndex,
+        index: index < 0 ? 0 : index,
         children: [
-          const HomeScreen(),
-          const PostFeedScreen(),
-          _chatTabLoaded
-              ? (useChatHubForUser
-                  ? const AgentChatHubTab()
-                  : const SupportChatTab())
-              : const SizedBox.shrink(),
-          const SettingsScreen(),
+          for (final tab in tabs) _buildTabBody(tab, useChatHubForUser),
         ],
       ),
       bottomNavigationBar: Consumer<ChatProvider>(
@@ -230,7 +303,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           final int totalUnreadCount = chatProvider.activeChats
               .fold<int>(0, (sum, room) => sum + room.unreadCount);
           final int unreadCountForBadge =
-              _currentIndex == 2 ? 0 : totalUnreadCount;
+              _currentTab == MainTab.chat ? 0 : totalUnreadCount;
 
           return SafeArea(
             top: false,
@@ -251,31 +324,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 ),
                 child: Row(
                   children: [
-                    _buildNavItem(
-                      icon: Icons.home_outlined,
-                      activeIcon: Icons.home,
-                      selected: _currentIndex == 0,
-                      onTap: () => _handleNavTap(0, chatProvider),
-                    ),
-                    _buildNavItem(
-                      icon: Icons.article_outlined,
-                      activeIcon: Icons.article,
-                      selected: _currentIndex == 1,
-                      onTap: () => _handleNavTap(1, chatProvider),
-                    ),
-                    _buildNavItem(
-                      icon: Icons.chat_bubble_outline,
-                      activeIcon: Icons.chat_bubble,
-                      selected: _currentIndex == 2,
-                      unreadCount: unreadCountForBadge,
-                      onTap: () => _handleNavTap(2, chatProvider),
-                    ),
-                    _buildNavItem(
-                      icon: Icons.settings_outlined,
-                      activeIcon: Icons.settings,
-                      selected: _currentIndex == 3,
-                      onTap: () => _handleNavTap(3, chatProvider),
-                    ),
+                    for (final tab in tabs)
+                      _navItemFor(
+                          tab, isPlayer, chatProvider, unreadCountForBadge),
                   ],
                 ),
               ),

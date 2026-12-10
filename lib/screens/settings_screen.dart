@@ -375,6 +375,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _showLogoutConfirmation(BuildContext context) {
+    final navigator = Navigator.of(context);
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -393,6 +394,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onPressed: () {
               Navigator.pop(context);
               context.read<AuthProvider>().logout();
+              // Settings is a pushed page for players; return to the root so
+              // the login screen is visible.
+              navigator.popUntil((route) => route.isFirst);
             },
             child: const Text('Log Out', style: TextStyle(color: Colors.redAccent)),
           ),
