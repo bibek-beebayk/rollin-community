@@ -42,13 +42,13 @@ push notifications for chat, basic post feed and post detail, list of active eve
 
 ## Phase 4: Games
 
-- [ ] **Games lobby** (M): All / Favorites / New / Popular, continue playing, recent wins. API: `/api/games/`
-- [ ] **Game detail page** (S): how it works, recent wins, more games.
-- [ ] **Paid games** (S): list with details and download links. API: `/api/games/paid/`
-- [ ] **Rollin 3x3 slots** (L): reels, 5 paylines, paytable, history, sound. API: `/api/slots/*`
-- [ ] **Rollin Hi-Lo** (L): cards, predictions, cash out, history, rules. API: `/api/hilo/*`
-- [ ] **Rollin Rocket** (L): live multiplier, cash out, auto cash out, history. API: `/api/rocket/*`
-- [ ] **Plinko** (L): Classic and Free Drop modes, ball physics, risk levels. API: `/api/plinko/*`
+- [x] **Games lobby** (M): All / Favorites / New / Popular, continue playing, recent wins. API: `/api/games/`
+- [x] **Game detail page** (S): how it works, recent wins, more games.
+- [x] **Paid games** (S): list with details and download links. API: `/api/games/paid/`
+- [x] **Rollin 3x3 slots** (L): reels, 5 paylines, paytable, history, sound. API: `/api/slots/*`
+- [x] **Rollin Hi-Lo** (L): cards, predictions, cash out, history, rules. API: `/api/hilo/*`
+- [x] **Rollin Rocket** (L): live multiplier, cash out, auto cash out, history. API: `/api/rocket/*`
+- [x] **Plinko** (L): Classic and Free Drop modes, ball physics, risk levels. API: `/api/plinko/*`
 
 ## Phase 5: Posts and social
 

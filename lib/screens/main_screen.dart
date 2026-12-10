@@ -245,7 +245,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           onOpenTab: (tab) => _handleNavTap(tab, context.read<ChatProvider>()),
         );
       case MainTab.games:
-        return const GamesScreen();
+        return GamesScreen(
+          onContactSupport: () =>
+              _handleNavTap(MainTab.chat, context.read<ChatProvider>()),
+        );
       case MainTab.posts:
         return const PostFeedScreen();
       case MainTab.chat:

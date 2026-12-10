@@ -26,6 +26,7 @@ import '../../widgets/section.dart';
 import '../../widgets/user_avatar.dart';
 import '../agent_search_screen.dart';
 import '../change_password_screen.dart';
+import '../games/game_routes.dart';
 import '../main_screen.dart' show MainTab;
 import '../post_details_screen.dart';
 import '../rewards/challenges_screen.dart';
@@ -36,7 +37,6 @@ import '../verify_user_screen.dart';
 import 'intro_video_card.dart';
 
 const _playNowUrl = 'https://play.hi-rollin.online/';
-const _websiteUrl = 'https://community.hrlzone.com';
 
 Future<void> _openExternal(String url) =>
     launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
@@ -350,9 +350,13 @@ class _PlayerHomeViewState extends State<PlayerHomeView> {
     final results = await Future.wait([
       history('/api/plinko/history/'),
       history('/api/slots/history/'),
+      history('/api/rocket/history/'),
+      history('/api/hilo/history/'),
     ]);
-    if (failures == 2) throw Exception('game history unavailable');
-    return recentGames(results[0], results[1]);
+    if (failures == results.length) {
+      throw Exception('game history unavailable');
+    }
+    return recentGames(results[0], results[1], results[2], results[3]);
   }
 
   Widget _continuePlaying() => Section<List<RecentGame>>(
@@ -385,8 +389,11 @@ class _PlayerHomeViewState extends State<PlayerHomeView> {
                   title: Text(game.label),
                   subtitle: Text(
                       'Last played ${formatRelativeTime(game.playedAt, DateTime.now())}'),
-                  trailing: const Icon(Icons.open_in_new, size: 18),
-                  onTap: () => _openExternal('$_websiteUrl${game.path}'),
+                  trailing: const Icon(Icons.play_arrow),
+                  onTap: () {
+                    final screen = gameScreen(game.slug, _api);
+                    if (screen != null) _open(screen);
+                  },
                 ),
             ],
           ),

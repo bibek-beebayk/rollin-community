@@ -103,20 +103,20 @@ class RecentGame {
   final String label;
   final String emoji;
 
-  /// Path of the game on the website.
-  final String path;
+  final String slug;
   final DateTime playedAt;
 
   const RecentGame({
     required this.label,
     required this.emoji,
-    required this.path,
+    required this.slug,
     required this.playedAt,
   });
 }
 
 /// The last time each game (and Plinko mode) was played, newest first.
-List<RecentGame> recentGames(dynamic plinkoRounds, dynamic slotsRounds) {
+List<RecentGame> recentGames(dynamic plinkoRounds, dynamic slotsRounds,
+    [dynamic rocketRounds, dynamic hiloRounds]) {
   final latest = <String, RecentGame>{};
   void add(String key, RecentGame game) {
     final existing = latest[key];
@@ -134,7 +134,7 @@ List<RecentGame> recentGames(dynamic plinkoRounds, dynamic slotsRounds) {
       RecentGame(
         label: mode == 'free_drop' ? 'Plinko: Free Drop' : 'Plinko',
         emoji: '🎯',
-        path: '/games/plinko',
+        slug: 'plinko',
         playedAt: playedAt,
       ),
     );
@@ -147,10 +147,24 @@ List<RecentGame> recentGames(dynamic plinkoRounds, dynamic slotsRounds) {
       RecentGame(
         label: 'Rollin 3x3',
         emoji: '🎰',
-        path: '/games/slots',
+        slug: 'slots',
         playedAt: playedAt,
       ),
     );
+  }
+  for (final (slug, label, emoji, rounds) in [
+    ('rocket', 'Rollin Rocket', '🚀', rocketRounds),
+    ('hilo', 'Rollin Hi-Lo', '🃏', hiloRounds),
+  ]) {
+    for (final round in asList(rounds, (m) => m)) {
+      final playedAt = asDate(round['created_at']);
+      if (playedAt == null) continue;
+      add(
+        slug,
+        RecentGame(
+            label: label, emoji: emoji, slug: slug, playedAt: playedAt),
+      );
+    }
   }
   return latest.values.toList()
     ..sort((a, b) => b.playedAt.compareTo(a.playedAt));
