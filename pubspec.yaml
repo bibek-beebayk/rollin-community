@@ -49,6 +49,7 @@ dependencies:
   video_player: ^2.8.0
   chewie: ^1.8.0
   path_provider: ^2.1.4
+  app_links: ^7.2.2
 
 dev_dependencies:
   flutter_test:

@@ -18,10 +18,6 @@ class PointsService {
       PointsLedgerPage.fromJson(asMap(unwrapData(await _api
           .get('/api/points/ledger/?limit=$limit&offset=$offset'))));
 
-  Future<List<PointsRedemption>> getRedemptions() async => asList(
-      unwrapData(await _api.get('/api/points/redemptions/')),
-      PointsRedemption.fromJson);
-
   Future<PointsRedemption> requestRedemption({
     required int pointsAmount,
     String rewardDescription = '',

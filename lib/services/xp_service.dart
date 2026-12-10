@@ -19,10 +19,8 @@ class XpService {
       unwrapData(await _api.get('/api/xp/achievements/')),
       Achievement.fromJson);
 
-  Future<List<RankTier>> getRankTiers() async {
-    final data = asMap(unwrapData(await _api.get('/api/xp/rank-tiers/')));
-    return asList(data['tiers'], RankTier.fromJson);
-  }
+  Future<RankTiers> getRankTiers() async => RankTiers.fromJson(
+      asMap(unwrapData(await _api.get('/api/xp/rank-tiers/'))));
 
   Future<XpStatus> acknowledgeLevelUp() async => XpStatus.fromJson(asMap(
       unwrapData(

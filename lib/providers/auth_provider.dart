@@ -257,6 +257,8 @@ class AuthProvider with ChangeNotifier {
         agentAvailability: _user!.agentAvailability,
         agentStatusNote: _user!.agentStatusNote,
         needsUsernameSetup: _user!.needsUsernameSetup,
+        externalUserId: userId,
+        hasUsablePassword: _user!.hasUsablePassword,
       );
       notifyListeners();
     } else {
@@ -302,7 +304,7 @@ class AuthProvider with ChangeNotifier {
   Future<void> changePassword(
       String oldPassword, String newPassword, String confirmNewPassword) async {
     try {
-      await _apiClient.post(
+      final response = await _apiClient.post(
         '/api/auth/change-password/',
         body: {
           'old_password': oldPassword,
@@ -310,6 +312,12 @@ class AuthProvider with ChangeNotifier {
           'confirm_new_password': confirmNewPassword,
         },
       );
+      // Picks up that the account now has a password.
+      final user = (response?['data'] ?? response)?['user'];
+      if (user != null) {
+        _user = User.fromJson(user);
+        notifyListeners();
+      }
     } catch (e) {
       // The API client throws a Map if the response is JSON error.
       // E.g. {"old_password":["Current password is incorrect."]}

@@ -20,25 +20,25 @@ push notifications for chat, basic post feed and post detail, list of active eve
 - [x] **Username setup** (S) for accounts that still need one. API: `/api/auth/username/`
 - [x] **First-run onboarding** (M): suggested players, welcome popup. API: `/api/social/onboarding/state/`, `/api/social/suggestions/*`
 
-- [ ] **Fix session refresh** (S, found during Phase 1). The app reads the refreshed token from the wrong place in the response, doesn't save the rotated refresh token, and never refreshes on GET requests, so players are likely logged out after 12 hours (`api_client.dart`).
+- [x] **Fix session refresh** (S, found during Phase 1). The app reads the refreshed token from the wrong place in the response, doesn't save the rotated refresh token, and never refreshes on GET requests, so players are likely logged out after 12 hours (`api_client.dart`).
 
 ## Phase 2: Progression and rewards
 
-- [ ] **Rollin Points** (M): balance, history (All / Earned / Spent / Redemptions), ways to earn. API: `/api/points/balance|info|ledger/`
-- [ ] **Redeem points** (M): request form and redemption status. API: `/api/points/redeem/`, `/api/points/redemptions/`
-- [ ] **Login streak** (M): daily check-in, progress, streak redemption and history. API: `/api/rewards/streak/*`
-- [ ] **Daily challenges** (M): summary, next up, tabs, completed list. API: `/api/xp/daily-progress/`
-- [ ] **Rollin Levels** (S): rank tiers, tier detail, how XP works. API: `/api/xp/rank-tiers/`, `/api/xp/status/`
-- [ ] **Leaderboards** (M): Top XP, Biggest wins, Most active; week / month / all time; per game; podium and own position. API: `/api/leaderboards/`
-- [ ] **Celebration popups** (S): level up, daily login reward, streak progress. API: `/api/xp/acknowledge-level-up/`
-- [ ] **Scratch / win reward redemption** (M): opened from a signed link, so it needs Android deep linking. API: `/api/rewards/scratch-redemptions/`
+- [x] **Rollin Points** (M): balance, history (All / Earned / Spent / Redemptions), ways to earn. API: `/api/points/balance|info|ledger/`
+- [x] **Redeem points** (M): request form and redemption status. API: `/api/points/redeem/`, `/api/points/redemptions/`
+- [x] **Login streak** (M): daily check-in, progress, streak redemption and history. API: `/api/rewards/streak/*`
+- [x] **Daily challenges** (M): summary, next up, tabs, completed list. API: `/api/xp/daily-progress/`
+- [x] **Rollin Levels** (S): rank tiers, tier detail, how XP works. API: `/api/xp/rank-tiers/`, `/api/xp/status/`
+- [x] **Leaderboards** (M): Top XP, Biggest wins, Most active; week / month / all time; per game; podium and own position. API: `/api/leaderboards/`
+- [x] **Celebration popups** (S): level up, daily login reward, streak progress. API: `/api/xp/acknowledge-level-up/`
+- [x] **Scratch / win reward redemption** (M): opened from a signed link, so it needs Android deep linking. API: `/api/rewards/scratch-redemptions/`
 
 ## Phase 3: Home and profile
 
-- [ ] **New player home** (L): progress card, streak, points, today's mission, continue playing, community pulse, community highlights. Replaces the current home. Depends on Phase 2.
-- [ ] **Intro video card** (S). API: `/api/auth/intro-video/`
-- [ ] **Set-a-password notice** (S) for accounts without one.
-- [ ] **Profile page** (M): rank hero, quick stats, next rewards, achievements, game stats. API: `/api/xp/achievements/`, `/api/games/stats/`
+- [x] **New player home** (L): progress card, streak, points, today's mission, continue playing, community pulse, community highlights. Replaces the current home. Depends on Phase 2.
+- [x] **Intro video card** (S). API: `/api/auth/intro-video/`
+- [x] **Set-a-password notice** (S) for accounts without one.
+- [x] **Profile page** (M): rank hero, quick stats, next rewards, achievements, game stats. API: `/api/xp/achievements/`, `/api/games/stats/`
 
 ## Phase 4: Games
 
@@ -87,3 +87,7 @@ push notifications for chat, basic post feed and post detail, list of active eve
 - Website's `/events` list: it only shows "Coming soon".
 - Pages hidden from the website's menu: VIP, support center, tips, bug reports, suggestions, discussion.
 - Web-only pages: app download, email test, bonus redemption test.
+
+## Deferred
+
+- [ ] **Verify reward links with the website** (S): add `/.well-known/assetlinks.json` to `chat-frontend/public/` so scratch and win links tapped in a browser or message open the app. Needs the SHA-256 certificate fingerprint from Play Console → Test and release → App integrity → App signing. Package name: `com.hirollin.community`.

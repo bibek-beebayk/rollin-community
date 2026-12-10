@@ -143,6 +143,33 @@ class Achievement {
       );
 }
 
+class RankSubRange {
+  final String label;
+  final int minXp;
+  final int maxXp;
+
+  const RankSubRange(
+      {required this.label, required this.minXp, required this.maxXp});
+
+  factory RankSubRange.fromJson(Map<String, dynamic> json) => RankSubRange(
+        label: asString(json['sub_level_label']),
+        minXp: asInt(json['min_xp']),
+        maxXp: asInt(json['max_xp']),
+      );
+}
+
+class RankTiers {
+  final int totalXp;
+  final List<RankTier> tiers;
+
+  const RankTiers({required this.totalXp, required this.tiers});
+
+  factory RankTiers.fromJson(Map<String, dynamic> json) => RankTiers(
+        totalXp: asInt(asMap(json['caller'])['total_xp']),
+        tiers: asList(json['tiers'], RankTier.fromJson),
+      );
+}
+
 class RankTier {
   final String slug;
   final String label;
@@ -153,6 +180,7 @@ class RankTier {
   final String? badgeUrl;
   final bool isCurrent;
   final bool isUnlocked;
+  final List<RankSubRange> subRanges;
 
   const RankTier({
     required this.slug,
@@ -164,6 +192,7 @@ class RankTier {
     this.badgeUrl,
     required this.isCurrent,
     required this.isUnlocked,
+    this.subRanges = const [],
   });
 
   factory RankTier.fromJson(Map<String, dynamic> json) => RankTier(
@@ -176,5 +205,6 @@ class RankTier {
         badgeUrl: json['badge_url']?.toString(),
         isCurrent: asBool(json['is_current']),
         isUnlocked: asBool(json['is_unlocked']),
+        subRanges: asList(json['sub_ranges'], RankSubRange.fromJson),
       );
 }

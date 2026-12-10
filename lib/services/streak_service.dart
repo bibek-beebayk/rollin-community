@@ -15,10 +15,6 @@ class StreakService {
   Future<LoginStreak> recordVisit() async => LoginStreak.fromJson(asMap(
       unwrapData(await _api.post('/api/rewards/streak/visit/', body: {}))));
 
-  Future<List<StreakRedemption>> getRedemptions() async => asList(
-      unwrapData(await _api.get('/api/rewards/streak/redemptions/')),
-      StreakRedemption.fromJson);
-
   Future<StreakRedemption> requestRedemption({
     required String hiRollinUsername,
     String note = '',

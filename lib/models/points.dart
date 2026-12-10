@@ -102,6 +102,12 @@ class PointsLedgerEntry {
   final double balanceAfter;
   final String? actionLabel;
   final String note;
+
+  /// `metadata.game` for game rounds.
+  final String? game;
+
+  /// `metadata.action_slug` for earned actions.
+  final String? actionSlug;
   final DateTime? createdAt;
 
   const PointsLedgerEntry({
@@ -111,6 +117,8 @@ class PointsLedgerEntry {
     required this.balanceAfter,
     this.actionLabel,
     required this.note,
+    this.game,
+    this.actionSlug,
     this.createdAt,
   });
 
@@ -124,6 +132,8 @@ class PointsLedgerEntry {
             ? asMap(json['action'])['label']?.toString()
             : null,
         note: asString(json['note']),
+        game: asMap(json['metadata'])['game']?.toString(),
+        actionSlug: asMap(json['metadata'])['action_slug']?.toString(),
         createdAt: asDate(json['created_at']),
       );
 }

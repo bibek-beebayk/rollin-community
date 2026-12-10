@@ -4,7 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 class AppTheme {
   // Brand Colors
   static const Color primary = Color.fromARGB(255, 102, 51, 153); // Deep Purple
-  static const Color secondary = Color.fromARGB(255, 219, 39, 119); // Pink
+  static const Color primaryLight = Color(0xFFCBA6F7);
+  static const Color secondary =Color.fromARGB(255, 219, 39, 119); // Pink
   static const Color accent = Color.fromARGB(255, 255, 215, 0); // Gold
   static const Color background = Color.fromARGB(
     255,
@@ -30,6 +31,7 @@ class AppTheme {
       primaryColor: primary,
       colorScheme: ColorScheme.dark(
         primary: primary,
+        onPrimary: Colors.white,
         secondary: secondary,
         surface: surface,
       ),
@@ -44,6 +46,13 @@ class AppTheme {
           fontWeight: FontWeight.bold,
           color: textPrimary,
         ),
+      ),
+      // The deep purple is too dark to read as text on the background.
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: primaryLight),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(foregroundColor: primaryLight),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(

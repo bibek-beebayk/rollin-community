@@ -12,6 +12,12 @@ class User {
   final String agentStatusNote;
   final bool needsUsernameSetup;
 
+  /// The linked Hi-Rollin account, once verified.
+  final String? externalUserId;
+
+  /// False for accounts created with Google that haven't set a password.
+  final bool hasUsablePassword;
+
   User({
     required this.id,
     required this.username,
@@ -24,6 +30,8 @@ class User {
     this.agentAvailability = 'online',
     this.agentStatusNote = '',
     this.needsUsernameSetup = false,
+    this.externalUserId,
+    this.hasUsablePassword = true,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -42,6 +50,8 @@ class User {
       agentAvailability: json['agent_availability'] ?? 'online',
       agentStatusNote: json['agent_status_note'] ?? '',
       needsUsernameSetup: json['needs_username_setup'] == true,
+      externalUserId: json['external_user_id']?.toString(),
+      hasUsablePassword: json['has_usable_password'] != false,
     );
   }
 
@@ -65,6 +75,8 @@ class User {
       'agent_availability': agentAvailability,
       'agent_status_note': agentStatusNote,
       'needs_username_setup': needsUsernameSetup,
+      'external_user_id': externalUserId,
+      'has_usable_password': hasUsablePassword,
     };
   }
 

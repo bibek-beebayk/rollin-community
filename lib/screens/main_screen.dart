@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import '../providers/chat_provider.dart';
 import '../providers/auth_provider.dart';
 import 'home_screen.dart';
+import 'home/player_home_screen.dart';
 import 'post_feed_screen.dart';
 import 'support_chat_tab.dart';
 import 'agent_chat_hub_tab.dart';
@@ -236,10 +237,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         ]
       : const [MainTab.home, MainTab.posts, MainTab.chat, MainTab.settings];
 
-  Widget _buildTabBody(MainTab tab, bool useChatHub) {
+  Widget _buildTabBody(MainTab tab, bool useChatHub, bool isPlayer) {
     switch (tab) {
       case MainTab.home:
-        return const HomeScreen();
+        if (!isPlayer) return const HomeScreen();
+        return PlayerHomeScreen(
+          onOpenTab: (tab) => _handleNavTap(tab, context.read<ChatProvider>()),
+        );
       case MainTab.games:
         return const GamesScreen();
       case MainTab.posts:
@@ -295,7 +299,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       body: IndexedStack(
         index: index < 0 ? 0 : index,
         children: [
-          for (final tab in tabs) _buildTabBody(tab, useChatHubForUser),
+          for (final tab in tabs)
+            _buildTabBody(tab, useChatHubForUser, isPlayer),
         ],
       ),
       bottomNavigationBar: Consumer<ChatProvider>(

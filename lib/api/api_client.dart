@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
+import '../utils/json_parse.dart';
 
 class ApiClient {
   static String get baseUrl => AppConfig.baseUrl;
@@ -10,7 +11,15 @@ class ApiClient {
   String? _accessToken;
   String? _refreshToken;
 
-  ApiClient() {
+  static final http.Client _sharedHttp = http.Client();
+
+  /// Shared by every instance: the server rotates refresh tokens, so two
+  /// refreshes running at once would invalidate each other.
+  static Future<bool>? _refreshInFlight;
+
+  final http.Client _http;
+
+  ApiClient({http.Client? httpClient}) : _http = httpClient ?? _sharedHttp {
     loadTokens();
   }
 
@@ -50,199 +59,108 @@ class ApiClient {
     return headers;
   }
 
-  Future<dynamic> get(String endpoint, {bool skipAuth = false}) async {
-    final url = '$baseUrl$endpoint';
-    _logRequest('GET', url);
-
-    try {
-      final response = await http.get(
-        Uri.parse(url),
-        headers: await _getHeaders(skipAuth: skipAuth),
-      );
-      _logResponse('GET', url, response);
-      return _handleResponse(response);
-    } catch (e) {
-      _logError('GET', url, e);
-      rethrow;
-    }
-  }
+  Future<dynamic> get(String endpoint, {bool skipAuth = false}) =>
+      _send('GET', endpoint, skipAuth,
+          (url, headers) => _http.get(url, headers: headers));
 
   Future<dynamic> postMultipart(String endpoint, String filePath,
-      {String? fieldName, bool skipAuth = false}) async {
-    final url = '$baseUrl$endpoint';
-    _logRequest('POST MULTIPART', url, body: 'File: $filePath');
-
-    try {
-      final request = http.MultipartRequest('POST', Uri.parse(url));
-
-      // Headers
-      final headers = await _getHeaders(skipAuth: skipAuth);
-      // Remove Content-Type to let MultipartRequest set boundary
-      headers.remove('Content-Type');
-      request.headers.addAll(headers);
-
-      // File
-      request.files.add(await http.MultipartFile.fromPath(
-        fieldName ?? 'file',
-        filePath,
-      ));
-
-      final streamedResponse = await request.send();
-      final response = await http.Response.fromStream(streamedResponse);
-
-      // Token Refresh Logic (Duplicate from post - ideally refactor)
-      // Only if NOT skipping auth
-      if (!skipAuth && response.statusCode == 401 && _refreshToken != null) {
-        debugPrint('🔒 401 Unauthorized (Multipart). Attempting token refresh...');
-        final success = await _refreshAccessToken();
-        if (success) {
-          debugPrint('🔓 Token refreshed. Retrying Multipart request...');
-          final retryRequest = http.MultipartRequest('POST', Uri.parse(url));
-          final newHeaders = await _getHeaders(skipAuth: skipAuth);
-          newHeaders.remove('Content-Type');
-          retryRequest.headers.addAll(newHeaders);
-          retryRequest.files.add(await http.MultipartFile.fromPath(
-            fieldName ?? 'file',
-            filePath,
-          ));
-          final retryStreamed = await retryRequest.send();
-          final retryResponse = await http.Response.fromStream(retryStreamed);
-          _logResponse('POST MULTIPART', url, retryResponse);
-          return _handleResponse(retryResponse);
-        }
-      }
-
-      _logResponse('POST MULTIPART', url, response);
-      return _handleResponse(response);
-    } catch (e) {
-      _logError('POST MULTIPART', url, e);
-      rethrow;
-    }
-  }
+          {String? fieldName, bool skipAuth = false}) =>
+      _send('POST MULTIPART', endpoint, skipAuth, (url, headers) async {
+        // A multipart request can only be sent once, so build it each time.
+        final request = http.MultipartRequest('POST', url);
+        // Let MultipartRequest set the boundary.
+        headers.remove('Content-Type');
+        request.headers.addAll(headers);
+        request.files.add(await http.MultipartFile.fromPath(
+          fieldName ?? 'file',
+          filePath,
+        ));
+        return http.Response.fromStream(await _http.send(request));
+      }, logBody: 'File: $filePath');
 
   Future<dynamic> post(String endpoint,
-      {dynamic body, bool skipAuth = false}) async {
-    final url = '$baseUrl$endpoint';
-    final startBody = body != null ? jsonEncode(body) : null;
-    _logRequest('POST', url, body: startBody);
-
-    try {
-      var response = await http.post(
-        Uri.parse(url),
-        headers: await _getHeaders(skipAuth: skipAuth),
-        body: startBody,
-      );
-
-      // Token Refresh Logic - Only if NOT skipping auth
-      if (!skipAuth && response.statusCode == 401 && _refreshToken != null) {
-        debugPrint('🔒 401 Unauthorized. Attempting token refresh...');
-        final success = await _refreshAccessToken();
-        if (success) {
-          debugPrint('🔓 Token refreshed. Retrying POST request...');
-          response = await http.post(
-            Uri.parse(url),
-            headers: await _getHeaders(skipAuth: skipAuth),
-            body: startBody,
-          );
-        }
-      }
-
-      _logResponse('POST', url, response);
-      return _handleResponse(response);
-    } catch (e) {
-      _logError('POST', url, e);
-      rethrow;
-    }
+      {dynamic body, bool skipAuth = false}) {
+    final encoded = body != null ? jsonEncode(body) : null;
+    return _send('POST', endpoint, skipAuth,
+        (url, headers) => _http.post(url, headers: headers, body: encoded),
+        logBody: encoded);
   }
 
   Future<dynamic> patch(String endpoint,
-      {dynamic body, bool skipAuth = false}) async {
+      {dynamic body, bool skipAuth = false}) {
+    final encoded = body != null ? jsonEncode(body) : null;
+    return _send('PATCH', endpoint, skipAuth,
+        (url, headers) => _http.patch(url, headers: headers, body: encoded),
+        logBody: encoded);
+  }
+
+  Future<dynamic> delete(String endpoint, {bool skipAuth = false}) => _send(
+      'DELETE',
+      endpoint,
+      skipAuth,
+      (url, headers) => _http.delete(url, headers: headers));
+
+  /// Sends a request, refreshing the session and retrying once on a 401.
+  Future<dynamic> _send(
+    String method,
+    String endpoint,
+    bool skipAuth,
+    Future<http.Response> Function(Uri url, Map<String, String> headers)
+        request, {
+    String? logBody,
+  }) async {
     final url = '$baseUrl$endpoint';
-    final startBody = body != null ? jsonEncode(body) : null;
-    _logRequest('PATCH', url, body: startBody);
+    _logRequest(method, url, body: logBody);
 
     try {
-      var response = await http.patch(
-        Uri.parse(url),
-        headers: await _getHeaders(skipAuth: skipAuth),
-        body: startBody,
-      );
+      final headers = await _getHeaders(skipAuth: skipAuth);
+      final usedToken = _accessToken;
+      var response = await request(Uri.parse(url), headers);
 
-      if (!skipAuth && response.statusCode == 401 && _refreshToken != null) {
-        debugPrint('401 Unauthorized. Attempting token refresh for PATCH...');
-        final success = await _refreshAccessToken();
-        if (success) {
-          response = await http.patch(
-            Uri.parse(url),
-            headers: await _getHeaders(skipAuth: skipAuth),
-            body: startBody,
-          );
-        }
+      if (!skipAuth &&
+          response.statusCode == 401 &&
+          await _refreshSession(usedToken)) {
+        response = await request(
+            Uri.parse(url), await _getHeaders(skipAuth: skipAuth));
       }
 
-      _logResponse('PATCH', url, response);
+      _logResponse(method, url, response);
       return _handleResponse(response);
     } catch (e) {
-      _logError('PATCH', url, e);
+      _logError(method, url, e);
       rethrow;
     }
   }
 
-  Future<dynamic> delete(String endpoint, {bool skipAuth = false}) async {
-    final url = '$baseUrl$endpoint';
-    _logRequest('DELETE', url);
-
-    try {
-      var response = await http.delete(
-        Uri.parse(url),
-        headers: await _getHeaders(skipAuth: skipAuth),
-      );
-
-      if (!skipAuth && response.statusCode == 401 && _refreshToken != null) {
-        debugPrint('401 Unauthorized. Attempting token refresh for DELETE...');
-        final success = await _refreshAccessToken();
-        if (success) {
-          response = await http.delete(
-            Uri.parse(url),
-            headers: await _getHeaders(skipAuth: skipAuth),
-          );
-        }
-      }
-
-      _logResponse('DELETE', url, response);
-      return _handleResponse(response);
-    } catch (e) {
-      _logError('DELETE', url, e);
-      rethrow;
-    }
+  /// Returns true when there's a newer access token to retry with.
+  Future<bool> _refreshSession(String? staleToken) async {
+    final refreshed = await (_refreshInFlight ??=
+        _refreshAccessToken(staleToken)
+            .whenComplete(() => _refreshInFlight = null));
+    // Another instance may have done the refresh.
+    await loadTokens();
+    return refreshed;
   }
 
-  // Override GET similarly for refresh (simplified for brevity, should apply to all methods)
-  // ...
-
-  Future<bool> _refreshAccessToken() async {
+  Future<bool> _refreshAccessToken(String? staleToken) async {
     try {
-      final url = '$baseUrl/api/auth/token/refresh/';
-      final response = await http.post(
-        Uri.parse(url),
+      await loadTokens();
+      // Already refreshed by an earlier request.
+      if (_accessToken != null && _accessToken != staleToken) return true;
+      if (_refreshToken == null) return false;
+
+      final response = await _http.post(
+        Uri.parse('$baseUrl/api/auth/token/refresh/'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'refresh': _refreshToken}),
       );
+      if (response.statusCode != 200) return false;
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final newAccess = data['access'];
-        // Backend might cycle refresh token too
-        // final newRefresh = data['refresh'] ?? _refreshToken;
-
-        if (newAccess != null) {
-          await setTokens(newAccess, _refreshToken!);
-          // Note: If refresh token rotates, update it too.
-          // For now assuming only access rotates or both.
-          return true;
-        }
-      }
-      return false;
+      final data = asMap(unwrapData(jsonDecode(response.body)));
+      final access = data['access']?.toString();
+      if (access == null) return false;
+      await setTokens(access, data['refresh']?.toString() ?? _refreshToken!);
+      return true;
     } catch (e) {
       debugPrint('Token Refresh Error: $e');
       return false;

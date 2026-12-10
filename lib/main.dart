@@ -17,6 +17,9 @@ import 'screens/main_screen.dart';
 import 'screens/update_screen.dart';
 import 'screens/username_setup_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/rewards/redeem_reward_screen.dart';
+import 'services/reward_link_service.dart';
+import 'widgets/celebrations.dart';
 
 class AppDistribution {
   static const MethodChannel _channel =
@@ -45,6 +48,8 @@ void main() async {
 
   // Don't block first paint on Firebase initialization.
   unawaited(_initializeFirebase());
+
+  RewardLinkService.start();
 
   runApp(const StaffChatApp());
 }
@@ -124,7 +129,12 @@ class AuthWrapper extends StatelessWidget {
           }
           return OnboardingGate(
             key: ValueKey(user.id),
-            child: MainScreen(initialTab: initialTab),
+            child: RewardLinkListener(
+              child: CelebrationHost(
+                userId: user.id,
+                child: MainScreen(initialTab: initialTab),
+              ),
+            ),
           );
         }
 
