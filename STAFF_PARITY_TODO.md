@@ -23,8 +23,8 @@ Sizes: (S) small, (M) medium, (L) large.
 
 ## Phase 3: Redemption requests
 
-- [ ] **Request queue** (M): needs action / pending / approved / completed / rejected, filter by source (login streak, scratch bonus, win bonus, points), search, oldest or newest first. API: `/api/rewards/requests/`
-- [ ] **Approve, complete or reject** (M): with a staff note and a confirmation step. APIs: `/api/points/redemptions/{id}/`, `/api/rewards/streak/redemptions/{id}/`
+- [x] **Request queue** (M): needs action / pending / approved / completed / rejected, filter by source (login streak, scratch bonus, win bonus, points), search, oldest or newest first. API: `/api/rewards/requests/`
+- [x] **Approve, complete or reject** (M): with a staff note and a confirmation step. APIs: `/api/points/redemptions/{id}/`, `/api/rewards/streak/redemptions/{id}/`
 
 ## Phase 4: Home dashboard
 

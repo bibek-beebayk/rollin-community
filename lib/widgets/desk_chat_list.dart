@@ -72,6 +72,7 @@ class _DeskChatListState extends State<DeskChatList> {
                     '${widget.chats.where((c) => matchesFilter(c, filter, widget.myId)).length}'),
                 selected: _filter == filter,
                 selectedColor: AppTheme.primary,
+                labelStyle: const TextStyle(color: Colors.white),
                 showCheckmark: false,
                 onSelected: (_) => setState(() => _filter = filter),
               ),

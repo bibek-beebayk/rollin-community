@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/chat_provider.dart';
+import '../../services/requests_api.dart';
+import '../../services/support_api.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/station_heartbeat.dart';
 import '../settings_screen.dart';
+import 'requests_screen.dart';
 import 'support_desk_screen.dart';
 
 /// The staff side of the app. More tabs arrive with later phases of
@@ -17,10 +20,11 @@ class StaffShell extends StatefulWidget {
 }
 
 class _StaffShellState extends State<StaffShell> {
-  int _tab = 0;
+  /// The app opens on Chats.
+  int _tab = 1;
 
   /// Tabs are built on first visit, then kept alive.
-  final Set<int> _visited = {0};
+  final Set<int> _visited = {1};
 
   void _refreshStations() {
     final api = context.read<AuthProvider>().apiClient;
@@ -31,9 +35,14 @@ class _StaffShellState extends State<StaffShell> {
 
   @override
   Widget build(BuildContext context) {
-    const pages = [SupportDeskScreen(), SettingsScreen()];
+    final api = context.read<AuthProvider>().apiClient;
+    final pages = [
+      RequestsScreen(requests: RequestsApi(api), support: SupportApi(api)),
+      const SupportDeskScreen(),
+      const SettingsScreen(),
+    ];
     return StationHeartbeat(
-      api: context.read<AuthProvider>().apiClient,
+      api: api,
       onResume: _refreshStations,
       child: Scaffold(
         backgroundColor: AppTheme.background,
@@ -53,6 +62,11 @@ class _StaffShellState extends State<StaffShell> {
             _visited.add(index);
           }),
           destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.redeem_outlined),
+              selectedIcon: Icon(Icons.redeem, color: Colors.white),
+              label: 'Requests',
+            ),
             NavigationDestination(
               icon: Icon(Icons.chat_bubble_outline),
               selectedIcon: Icon(Icons.chat_bubble, color: Colors.white),
