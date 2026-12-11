@@ -25,7 +25,6 @@ class LevelsScreen extends StatelessWidget {
         XpService(api ?? context.read<AuthProvider>().apiClient);
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Rollin Levels')),
       body: AsyncView<RankTiers>(
         load: service.getRankTiers,
@@ -130,7 +129,6 @@ class TierScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: Text('${tier.label} Tier')),
       body: ListView(
         padding: const EdgeInsets.all(16),

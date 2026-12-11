@@ -11,7 +11,6 @@ Future<void> showMemberSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppTheme.background,
     showDragHandle: true,
     builder: (_) => FractionallySizedBox(
       heightFactor: 0.75,

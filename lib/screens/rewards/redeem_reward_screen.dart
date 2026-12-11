@@ -113,7 +113,6 @@ class _RedeemRewardScreenState extends State<RedeemRewardScreen> {
   Widget build(BuildContext context) {
     final name = _isWin ? 'Win Bonus' : 'Scratch Reward';
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: Text(name)),
       body: ListView(
         padding: const EdgeInsets.all(20),

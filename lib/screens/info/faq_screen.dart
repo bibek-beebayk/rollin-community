@@ -38,7 +38,6 @@ class _FaqScreenState extends State<FaqScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('FAQ')),
       body: AsyncView<List<Faq>>(
         load: InfoApi(widget.api).faqs,

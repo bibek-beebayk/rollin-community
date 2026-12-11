@@ -50,7 +50,6 @@ class RewardsScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Rewards')),
       body: AsyncView<_RewardsData>(
         load: load,
@@ -117,7 +116,7 @@ class _BalanceCard extends StatelessWidget {
     final sent = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (_) => RedeemPointsSheet(
         service: service,
         balance: balance.balance,

@@ -187,7 +187,7 @@ class _Popup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppTheme.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       child: Stack(
         children: [
           SingleChildScrollView(

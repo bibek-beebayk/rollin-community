@@ -139,7 +139,7 @@ void main() {
       'Welcome to Rollin',
       'Silver',
       'Login streak',
-      '⭐ 1,250 RP',
+      '1,250 RP',
       'Play a round',
       'Plinko: Free Drop',
       'None scheduled yet',

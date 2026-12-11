@@ -127,7 +127,6 @@ class _GamesViewState extends State<GamesView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Games')),
       body: RefreshIndicator(
         onRefresh: _refresh,
@@ -375,7 +374,7 @@ class _GamesViewState extends State<GamesView> {
     final support = widget.onContactSupport;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppTheme.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) => SafeArea(

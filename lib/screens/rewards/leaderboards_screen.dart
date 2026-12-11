@@ -69,7 +69,6 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   Widget build(BuildContext context) {
     final path = leaderboardPath(_board, _period, _game);
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Leaderboards')),
       body: Column(
         children: [

@@ -113,7 +113,7 @@ class _AgentChatHubTabState extends State<AgentChatHubTab> {
     final payload = await showDialog<Map<String, String>>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surface,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text('Create Group', style: TextStyle(color: Colors.white)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -190,7 +190,7 @@ class _AgentChatHubTabState extends State<AgentChatHubTab> {
             });
           }
           return AlertDialog(
-            backgroundColor: AppTheme.surface,
+            backgroundColor: Theme.of(context).colorScheme.surface,
             title: const Text('Discover Groups', style: TextStyle(color: Colors.white)),
             content: SizedBox(
               width: 420,
@@ -300,7 +300,7 @@ class _AgentChatHubTabState extends State<AgentChatHubTab> {
           final dialogMaxHeight = screenSize.height * 0.68;
           return AlertDialog(
             insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
-            backgroundColor: AppTheme.surface,
+            backgroundColor: Theme.of(context).colorScheme.surface,
             title: const Text('Group Join Requests', style: TextStyle(color: Colors.white)),
             content: SizedBox(
               width: dialogWidth,
@@ -523,7 +523,6 @@ class _AgentChatHubTabState extends State<AgentChatHubTab> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _loadChats,

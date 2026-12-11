@@ -75,7 +75,6 @@ class _PostsViewState extends State<PostsView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(
         title: const Text('Posts'),
         actions: [

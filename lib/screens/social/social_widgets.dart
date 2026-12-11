@@ -20,7 +20,7 @@ Future<bool> confirmAction(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      backgroundColor: AppTheme.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       title: Text(title),
       content: Text(message),
       actions: [

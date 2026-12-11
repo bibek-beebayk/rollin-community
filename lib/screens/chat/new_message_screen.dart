@@ -75,7 +75,6 @@ class _NewMessageScreenState extends State<NewMessageScreen> {
   Widget build(BuildContext context) {
     final people = _people;
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('New message')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),

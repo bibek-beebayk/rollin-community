@@ -16,7 +16,6 @@ class PostDetailsScreen extends StatelessWidget {
     final friendlyCreatedAt = _getFriendlyTime(post.createdAt.toLocal());
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(
         title: const Text('Post Details'),
       ),

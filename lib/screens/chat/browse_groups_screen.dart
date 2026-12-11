@@ -113,7 +113,6 @@ class _BrowseGroupsScreenState extends State<BrowseGroupsScreen> {
   Widget build(BuildContext context) {
     final groups = _groups;
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Groups')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),

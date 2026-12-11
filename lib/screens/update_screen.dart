@@ -22,7 +22,6 @@ class UpdateScreen extends StatelessWidget {
     final updateData = authProvider.latestVersion;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),

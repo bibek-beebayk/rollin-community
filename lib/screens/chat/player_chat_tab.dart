@@ -360,7 +360,6 @@ class _PlayerChatViewState extends State<PlayerChatView> {
     // Rebuilds as new messages change the unread counts.
     final rooms = context.watch<ChatProvider>().activeChats;
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(
         title: const Text('Community'),
         actions: [

@@ -86,6 +86,7 @@ flutter:
 
   assets:
     - assets/rollin_logo.png
+    - assets/hi_rollin_logo.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

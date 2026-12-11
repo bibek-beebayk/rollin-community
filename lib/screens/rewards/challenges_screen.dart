@@ -75,7 +75,6 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Challenges')),
       body: AsyncView<_ChallengesData>(
         load: _load,

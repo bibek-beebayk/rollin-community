@@ -29,7 +29,6 @@ class AnnouncementScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Announcement')),
       body: AsyncView<Announcement>(
         load: _load,

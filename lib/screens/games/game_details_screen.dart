@@ -50,7 +50,6 @@ class _GameDetailsScreenState extends State<GameDetailsScreen> {
     final more =
         widget.allGames.where((g) => g.slug != game.slug).take(3).toList();
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: Text(game.name), actions: [
         FavoriteButton(game.slug),
       ]),

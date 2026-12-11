@@ -440,7 +440,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final imageUrl = _buildMediaUrl(user?.profilePicture ?? user?.avatar);
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,

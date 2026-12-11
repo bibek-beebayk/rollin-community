@@ -279,7 +279,6 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
         .where((connection) => connection.isOutgoing(widget.myId))
         .length;
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Connections')),
       body: RefreshIndicator(
         onRefresh: _load,

@@ -33,7 +33,7 @@ class GameScaffold extends StatelessWidget {
   void _showRules(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppTheme.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -61,7 +61,6 @@ class GameScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(
         title: Text(title),
         actions: [

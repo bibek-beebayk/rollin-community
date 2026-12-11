@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../../api/api_client.dart';
 import '../../models/social.dart';
 import '../../services/social_api.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/user_avatar.dart';
 import '../social/social_widgets.dart';
@@ -117,7 +116,6 @@ class _PostEditorScreenState extends State<PostEditorScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(
           title: Text(widget.post == null ? 'New post' : 'Edit post')),
       body: ListView(

@@ -8,6 +8,7 @@ import 'providers/auth_provider.dart';
 import 'providers/chat_provider.dart';
 import 'screens/login_screen.dart';
 import 'theme/app_theme.dart';
+import 'theme/player_theme.dart';
 import 'services/notification_service.dart';
 import 'services/navigation_service.dart';
 
@@ -76,12 +77,19 @@ class StaffChatApp extends StatelessWidget {
           create: (_) => ChatProvider(),
         ), // Added this line
       ],
-      child: MaterialApp(
-        navigatorKey: NavigationService.navigatorKey,
-        title: 'Staff Chat',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.theme,
-        home: const AuthWrapper(),
+      // Players get the website's look; set here so pushed pages share it.
+      child: Builder(
+        builder: (context) {
+          final isPlayer = context.select<AuthProvider, bool>(
+              (auth) => auth.user?.isPlayer ?? false);
+          return MaterialApp(
+            navigatorKey: NavigationService.navigatorKey,
+            title: 'Staff Chat',
+            debugShowCheckedModeBanner: false,
+            theme: isPlayer ? playerTheme() : AppTheme.theme,
+            home: const AuthWrapper(),
+          );
+        },
       ),
     );
   }

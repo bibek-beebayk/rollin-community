@@ -115,7 +115,6 @@ class _ProfileViewState extends State<ProfileView> {
     final user = widget.user;
     final xp = XpService(_api);
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(
         title: const Text('My Profile'),
         actions: [

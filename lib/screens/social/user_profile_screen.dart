@@ -126,7 +126,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Profile')),
       body: AsyncView<(Person, int?)>(
         load: _load,

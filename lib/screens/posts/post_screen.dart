@@ -295,7 +295,6 @@ class _PostScreenState extends State<PostScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppTheme.background,
         appBar: AppBar(title: const Text('Post')),
         body: _body(),
       );

@@ -301,7 +301,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final tabs = _tabsFor(isPlayer);
     final index = tabs.indexOf(_currentTab);
     return Scaffold(
-      backgroundColor: AppTheme.background,
       body: IndexedStack(
         index: index < 0 ? 0 : index,
         children: [
@@ -323,7 +322,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppTheme.surface.withValues(alpha: 0.92),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .surface
+                      .withValues(alpha: 0.94),
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(

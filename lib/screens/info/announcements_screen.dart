@@ -37,7 +37,6 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Announcements')),
       body: AsyncView<List<Announcement>>(
         load: InfoApi(widget.api).announcements,

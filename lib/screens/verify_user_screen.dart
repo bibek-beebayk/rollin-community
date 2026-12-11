@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_input.dart';
-import '../theme/app_theme.dart';
 
 class VerifyUserScreen extends StatefulWidget {
   const VerifyUserScreen({super.key});
@@ -97,7 +96,6 @@ class _VerifyUserScreenState extends State<VerifyUserScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(
         title: const Text('Verify Account'),
         backgroundColor: Colors.transparent,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../theme/player_theme.dart';
 
 /// A rounded card on the dark background.
 class Panel extends StatelessWidget {
@@ -18,14 +19,17 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final style = Theme.of(context).extension<PanelStyle>();
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: AppTheme.surface,
+        color: style?.color ?? AppTheme.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(style?.radius ?? 16),
           side: BorderSide(
-              color: borderColor ?? Colors.white.withValues(alpha: 0.06)),
+              color: borderColor ??
+                  style?.border ??
+                  Colors.white.withValues(alpha: 0.06)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

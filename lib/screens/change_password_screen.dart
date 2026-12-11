@@ -71,7 +71,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     final isSetup =
         context.read<AuthProvider>().user?.hasUsablePassword == false;
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(
         title: Text(isSetup ? 'Set Password' : 'Change Password'),
         backgroundColor: Colors.transparent,

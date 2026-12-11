@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/social.dart';
 import '../../services/social_api.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/user_avatar.dart';
 import '../social/social_widgets.dart';
@@ -12,7 +11,7 @@ Future<void> showShareSheet(
   final sent = await showModalBottomSheet<int>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppTheme.surface,
+    backgroundColor: Theme.of(context).colorScheme.surface,
     builder: (_) => FractionallySizedBox(
         heightFactor: 0.7, child: _ShareSheet(social, postId)),
   );

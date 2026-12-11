@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../api/api_client.dart';
 import '../../models/event.dart';
+import '../../models/games.dart';
 import '../../models/home.dart';
 import '../../models/points.dart';
 import '../../models/post.dart';
@@ -17,10 +18,11 @@ import '../../services/points_service.dart';
 import '../../services/post_service.dart';
 import '../../services/streak_service.dart';
 import '../../services/xp_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/player_theme.dart';
 import '../../utils/format.dart';
 import '../../utils/json_parse.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/player_ui.dart';
 import '../../widgets/rank_badge.dart';
 import '../../widgets/section.dart';
 import '../../widgets/user_avatar.dart';
@@ -33,7 +35,6 @@ import '../rewards/levels_screen.dart';
 import '../rewards/rewards_screen.dart';
 import '../rewards/streak_card.dart';
 import '../social/connections_screen.dart';
-import '../verify_user_screen.dart';
 import 'intro_video_card.dart';
 
 const _playNowUrl = 'https://play.hi-rollin.online/';
@@ -87,6 +88,10 @@ class PlayerHomeView extends StatefulWidget {
 class _PlayerHomeViewState extends State<PlayerHomeView> {
   int _generation = 0;
 
+  /// Filled in by their sections, for the header and the welcome card.
+  double? _balance;
+  RecentGame? _latestGame;
+
   ApiClient get _api => widget.api;
 
   Future<void> _refresh() async => setState(() => _generation++);
@@ -105,34 +110,73 @@ class _PlayerHomeViewState extends State<PlayerHomeView> {
   Widget build(BuildContext context) {
     final user = widget.user;
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(title: const Text('Rollin Community')),
+      appBar: _header(user),
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          // The bottom space keeps the last card above the navigation bar.
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+          // Cards bring their own 12px gap below.
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               IntroVideoCard(api: _api, userId: user.id),
               if (!user.hasUsablePassword) _passwordNotice(),
               _hero(user),
-              _rank(),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _rank()),
+                    const SizedBox(width: 12),
+                    Expanded(child: _points()),
+                  ],
+                ),
+              ),
               _streak(),
-              _points(),
               _mission(),
               _continuePlaying(),
-              const SectionTitle('Community pulse'),
-              _events(),
-              _friends(),
-              _activity(),
               _highlights(),
+              _pulse(),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  PreferredSizeWidget _header(User user) {
+    final balance = _balance;
+    return AppBar(
+      titleSpacing: 16,
+      title: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset('assets/rollin_logo.png', height: 40),
+        ],
+      ),
+      actions: [
+        if (balance != null)
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: PointsPill(
+              formatPoints(balance),
+              onTap: () => _open(RewardsScreen(api: _api)),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(right: 16),
+          child: GestureDetector(
+            onTap: () => widget.onOpenTab(MainTab.profile),
+            child: Semantics(
+              button: true,
+              label: 'Your profile',
+              child: UserAvatar(
+                  name: user.username, image: user.avatar, radius: 17),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -155,45 +199,29 @@ class _PlayerHomeViewState extends State<PlayerHomeView> {
         ),
       );
 
-  Widget _hero(User user) => Panel(
-        borderColor: AppTheme.primary,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Welcome back, ${user.username}. Ready to roll?',
-                style: const TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            const Text('Compete, climb and win big this season.',
-                style: TextStyle(color: AppTheme.textSecondary)),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                FilledButton.icon(
-                  onPressed: () => _openExternal(_playNowUrl),
-                  icon: const Icon(Icons.arrow_forward),
-                  label: const Text('Play now'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => _open(
-                      ConnectionsScreen(api: _api, myId: widget.user.id)),
-                  icon: const Icon(Icons.person_search),
-                  label: const Text('Find players'),
-                ),
-                if (!user.isVerified)
-                  OutlinedButton.icon(
-                    onPressed: () => _open(const VerifyUserScreen()),
-                    icon: const Icon(Icons.shield_outlined,
-                        color: Colors.redAccent),
-                    label: const Text('Verify now'),
-                  ),
-              ],
-            ),
-          ],
+  Widget _hero(User user) {
+    final latest = _latestGame;
+    return HeroCard(
+      title: 'Welcome back, ${user.username}. Ready to roll?',
+      subtitle: 'Compete, climb and win big this season.',
+      actions: [
+        GoldButton(
+          'Play now',
+          large: true,
+          icon: Icons.arrow_forward,
+          onPressed: () => _openExternal(_playNowUrl),
         ),
-      );
+        if (latest != null)
+          GlassButton('Continue ${latest.label}',
+              onPressed: () => _openGame(latest.slug)),
+      ],
+    );
+  }
+
+  void _openGame(String slug) {
+    final screen = gameScreen(slug, _api);
+    if (screen != null) _open(screen);
+  }
 
   Widget _rank() => Section<XpStatus>(
         name: 'your rank',
@@ -201,32 +229,50 @@ class _PlayerHomeViewState extends State<PlayerHomeView> {
         load: XpService(_api).getStatus,
         builder: (context, xp, _) => Panel(
           onTap: () => _open(LevelsScreen(api: _api)),
-          child: Row(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              RankBadge(rank: xp.rank, badgeUrl: xp.rankBadgeUrl, size: 56),
-              const SizedBox(width: 14),
-              Expanded(
+              ProgressRing(
+                value: xp.rankProgressPercent / 100,
+                size: 128,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
+                    RankBadge(
+                        rank: xp.rank, badgeUrl: xp.rankBadgeUrl, size: 34),
                     Text(xp.rankLabel,
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)),
-                    Text(xp.nextRankXp == null
-                        ? '${formatPoints(xp.totalXp)} XP'
-                        : '${formatPoints(xp.totalXp)} / ${formatPoints(xp.nextRankXp!)} XP'),
-                    const SizedBox(height: 8),
-                    ProgressBar(xp.rankProgressPercent / 100),
-                    const SizedBox(height: 6),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: displayStyle(context, 15)),
                     Text(
-                      xp.nextRank == null
-                          ? 'Top rank reached'
-                          : '${formatPoints(xp.xpToNextRank)} XP to the next rank',
+                      xp.nextRankXp == null
+                          ? '${formatPoints(xp.totalXp)} XP'
+                          : '${formatPoints(xp.totalXp)} / ${formatPoints(xp.nextRankXp!)}',
                       style: const TextStyle(
-                          color: AppTheme.textSecondary, fontSize: 12),
+                          fontSize: 10, color: PlayerColors.muted),
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 10),
+              Text.rich(
+                TextSpan(
+                  children: xp.nextRank == null
+                      ? const [TextSpan(text: 'Top rank reached')]
+                      : [
+                          TextSpan(
+                            text: '${formatPoints(xp.xpToNextRank)} XP',
+                            style: const TextStyle(
+                                color: PlayerColors.gold,
+                                fontWeight: FontWeight.w700),
+                          ),
+                          const TextSpan(text: ' to next rank'),
+                        ],
+                ),
+                textAlign: TextAlign.center,
+                style:
+                    const TextStyle(fontSize: 12, color: PlayerColors.muted),
               ),
             ],
           ),
@@ -244,28 +290,48 @@ class _PlayerHomeViewState extends State<PlayerHomeView> {
     );
   }
 
+  Future<PointsBalance> _loadPoints() async {
+    final points = await PointsService(_api).getBalance();
+    if (mounted) setState(() => _balance = points.balance);
+    return points;
+  }
+
   Widget _points() => Section<PointsBalance>(
         name: 'your Reward Points',
         generation: _generation,
-        load: PointsService(_api).getBalance,
+        load: _loadPoints,
         builder: (context, points, _) => Panel(
+          borderColor: PlayerColors.gold.withValues(alpha: 0.35),
           onTap: () => _open(RewardsScreen(api: _api)),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Reward Points',
-                        style: TextStyle(color: AppTheme.textSecondary)),
-                    Text('⭐ ${formatPoints(points.balance)} RP',
-                        style: const TextStyle(
-                            fontSize: 24, fontWeight: FontWeight.bold)),
-                  ],
+              const Row(
+                children: [
+                  IconTile(Icons.star_outline, color: PlayerColors.gold),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text('Reward Points',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('${formatPoints(points.balance)} RP',
+                      style: displayStyle(context, 28,
+                          color: PlayerColors.gold)),
                 ),
               ),
-              const Text('Redeem ›',
-                  style: TextStyle(color: AppTheme.accent)),
+              SizedBox(
+                width: double.infinity,
+                child: GoldButton('Redeem',
+                    onPressed: () => _open(RewardsScreen(api: _api))),
+              ),
             ],
           ),
         ),
@@ -284,56 +350,89 @@ class _PlayerHomeViewState extends State<PlayerHomeView> {
           final next = nextChallenges(items).firstOrNull;
           final others =
               items.where((c) => c.slug != next?.slug).take(3).toList();
+          void openAll() => _open(ChallengesScreen(api: _api));
           return Panel(
-            onTap: () => _open(ChallengesScreen(api: _api)),
+            onTap: openAll,
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text("Today's mission · $done of ${items.length} done",
-                    style: const TextStyle(color: AppTheme.textSecondary)),
-                const SizedBox(height: 8),
-                if (next == null)
-                  const Text('🏆 All missions complete!',
-                      style: TextStyle(fontWeight: FontWeight.bold))
-                else ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(next.label,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold)),
+                Row(
+                  children: [
+                    ProgressRing(
+                      value: next == null
+                          ? 1
+                          : next.targetCount > 0
+                              ? next.currentCount / next.targetCount
+                              : 0,
+                      size: 80,
+                      stroke: 7,
+                      child: next == null
+                          ? const Icon(Icons.emoji_events,
+                              color: PlayerColors.gold)
+                          : Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: FittedBox(
+                                child: Text(
+                                    '${next.currentCount}/${next.targetCount}',
+                                    style: displayStyle(context, 16)),
+                              ),
+                            ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("Today's mission · $done of ${items.length} done",
+                              style: const TextStyle(
+                                  fontSize: 12, color: PlayerColors.muted)),
+                          const SizedBox(height: 4),
+                          Text(next?.label ?? 'All missions complete!',
+                              style: const TextStyle(
+                                  fontSize: 15, fontWeight: FontWeight.w700)),
+                          if (next != null) ...[
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text('+${next.xpValue} XP',
+                                      style: displayStyle(context, 15,
+                                          color: PlayerColors.gold)),
+                                ),
+                                GradientButton('Start', onPressed: openAll),
+                              ],
+                            ),
+                          ],
+                        ],
                       ),
-                      Text('+${next.xpValue} XP',
-                          style: const TextStyle(color: AppTheme.accent)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  ProgressBar(next.targetCount > 0
-                      ? next.currentCount / next.targetCount
-                      : 0),
-                  const SizedBox(height: 4),
-                  Text('${next.currentCount}/${next.targetCount}',
-                      style: const TextStyle(fontSize: 12)),
-                ],
+                    ),
+                  ],
+                ),
+                if (others.isNotEmpty)
+                  const Divider(height: 26, color: PlayerColors.border),
                 for (final item in others)
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.only(bottom: 6),
                     child: Row(
                       children: [
                         Text(item.icon.isEmpty ? '🎯' : item.icon),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(item.label)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                            child: Text(item.label,
+                                style: const TextStyle(fontSize: 13))),
                         item.completed
-                            ? const Icon(Icons.check_circle,
-                                size: 18, color: Colors.greenAccent)
-                            : Text(
-                                '${item.currentCount}/${item.targetCount}'),
+                            ? const Text('✓ Completed',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.greenAccent))
+                            : Text('${item.currentCount}/${item.targetCount}',
+                                style: const TextStyle(
+                                    fontSize: 12, color: PlayerColors.muted)),
                       ],
                     ),
                   ),
-                const SizedBox(height: 10),
-                const Text('View all challenges ›',
-                    style: TextStyle(color: AppTheme.accent)),
               ],
             ),
           );
@@ -360,136 +459,61 @@ class _PlayerHomeViewState extends State<PlayerHomeView> {
     return recentGames(results[0], results[1], results[2], results[3]);
   }
 
-  Widget _continuePlaying() => Section<List<RecentGame>>(
+  Future<(List<RecentGame>, Map<String, String>)> _loadContinue() async {
+    // Artwork is a bonus: without it the tiles use a plain gradient.
+    final artwork = _data('/api/games/')
+        .then((data) => {
+              for (final game in asList(data, Game.fromJson))
+                if (mediaUrl(game.thumbnail) != null)
+                  game.slug: mediaUrl(game.thumbnail)!,
+            })
+        .catchError((Object _) => <String, String>{});
+    final games = await _loadRecentGames();
+    final thumbnails = await artwork;
+    if (mounted) setState(() => _latestGame = games.firstOrNull);
+    return (games, thumbnails);
+  }
+
+  Widget _continuePlaying() => Section<(List<RecentGame>, Map<String, String>)>(
         name: 'recent games',
         generation: _generation,
-        load: _loadRecentGames,
-        builder: (context, games, _) => Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text('Continue playing',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
+        load: _loadContinue,
+        builder: (context, data, _) {
+          final (games, thumbnails) = data;
+          return Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CardHeading('Continue playing',
+                    action: 'All games',
+                    onAction: () => widget.onOpenTab(MainTab.games)),
+                if (games.isEmpty)
+                  const Text('Start playing to see your recent games here.',
+                      style: TextStyle(color: PlayerColors.muted))
+                else
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final game in games.take(2))
+                          Padding(
+                            padding: const EdgeInsets.only(right: 12),
+                            child: GameTile(
+                              name: game.label,
+                              detail:
+                                  'Last played ${formatRelativeTime(game.playedAt, DateTime.now())}',
+                              emoji: game.emoji,
+                              image: thumbnails[game.slug],
+                              onTap: () => _openGame(game.slug),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                  TextButton(
-                    onPressed: () => widget.onOpenTab(MainTab.games),
-                    child: const Text('All games'),
-                  ),
-                ],
-              ),
-              if (games.isEmpty)
-                const Text('Start playing to see your recent games here.'),
-              for (final game in games.take(2))
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading:
-                      Text(game.emoji, style: const TextStyle(fontSize: 26)),
-                  title: Text(game.label),
-                  subtitle: Text(
-                      'Last played ${formatRelativeTime(game.playedAt, DateTime.now())}'),
-                  trailing: const Icon(Icons.play_arrow),
-                  onTap: () {
-                    final screen = gameScreen(game.slug, _api);
-                    if (screen != null) _open(screen);
-                  },
-                ),
-            ],
-          ),
-        ),
-      );
-
-  Widget _events() => Section<List<Event>>(
-        name: 'events',
-        generation: _generation,
-        load: EventService(_api).getActiveEvents,
-        builder: (context, events, _) => Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('📅 Events',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
-              if (events.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 6),
-                  child: Text('None scheduled yet'),
-                ),
-              for (final event in events.take(3))
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(event.startDate == null
-                      ? event.title
-                      : '${event.title} · ${DateFormat('MMM d').format(event.startDate!.toLocal())}'),
-                ),
-            ],
-          ),
-        ),
-      );
-
-  Widget _friends() => Section<List<OnlineFriend>>(
-        name: 'friends',
-        generation: _generation,
-        load: () async => onlineFriends(
-            await _data('/api/social/connections/'), widget.user.id),
-        builder: (context, friends, _) => Panel(
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text('👥 Friends online',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-              for (final friend in friends.take(3))
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: UserAvatar(
-                      name: friend.username,
-                      image: friend.avatar,
-                      radius: 14),
-                ),
-              const SizedBox(width: 6),
-              Text(friends.isEmpty
-                  ? 'No one right now'
-                  : '${friends.length} online'),
-            ],
-          ),
-        ),
-      );
-
-  Widget _activity() => Section<List<ActivityItem>>(
-        name: 'recent activity',
-        generation: _generation,
-        load: () async => asList(
-            await _data('/api/analytics/recent-activity/?limit=2'),
-            ActivityItem.fromJson),
-        builder: (context, items, _) => Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Recent activity',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
-              if (items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 6),
-                  child: Text('No recent activity yet.'),
-                ),
-              for (final item in items)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: UserAvatar(
-                      name: item.actorName,
-                      image: item.actorAvatar,
-                      radius: 16),
-                  title: Text('${item.actorName} ${item.action}'),
-                  subtitle: item.createdAt == null
-                      ? null
-                      : Text(formatRelativeTime(
-                          item.createdAt!, DateTime.now())),
-                ),
-            ],
-          ),
-        ),
+              ],
+            ),
+          );
+        },
       );
 
   /// Pinned posts, or the newest ones when nothing is pinned.
@@ -504,71 +528,201 @@ class _PlayerHomeViewState extends State<PlayerHomeView> {
         name: 'community posts',
         generation: _generation,
         load: _loadHighlights,
-        builder: (context, posts, _) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Expanded(child: SectionTitle('Community highlights')),
-                TextButton(
-                  onPressed: () => widget.onOpenTab(MainTab.posts),
-                  child: const Text('Full feed'),
-                ),
-              ],
-            ),
-            if (posts.isEmpty) const Panel(child: Text('No community posts yet.')),
-            for (final post in posts) _postCard(post),
-          ],
+        builder: (context, posts, _) => Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CardHeading('Community highlights',
+                  action: 'View full feed',
+                  onAction: () => widget.onOpenTab(MainTab.posts)),
+              if (posts.isEmpty)
+                const Text('No community posts yet.',
+                    style: TextStyle(color: PlayerColors.muted)),
+              for (final post in posts) _postRow(post),
+            ],
+          ),
         ),
       );
 
-  Widget _postCard(Post post) {
+  Widget _postRow(Post post) {
     final image = mediaUrl(post.image);
     final excerpt = post.content
         .replaceAll(RegExp(r'<[^>]*>'), ' ')
         .replaceAll('&nbsp;', ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    return Panel(
-      padding: EdgeInsets.zero,
-      onTap: () => _open(
-          PostScreen(api: _api, myId: widget.user.id, postId: post.id)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (image != null)
-            Image.network(
-              image,
-              height: 150,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(post.title.isEmpty ? 'Community post' : post.title,
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                if (excerpt.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(excerpt,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppTheme.textSecondary)),
-                ],
-                const SizedBox(height: 6),
-                Text(
-                  '${post.author?.username ?? 'Community'} · ${DateFormat('MMM d').format(post.createdAt.toLocal())}',
-                  style: const TextStyle(
-                      color: AppTheme.textSecondary, fontSize: 12),
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        color: PlayerColors.raised,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _open(
+              PostScreen(api: _api, myId: widget.user.id, postId: post.id)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (image != null)
+                Image.network(
+                  image,
+                  height: 140,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 ),
-              ],
-            ),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(post.title.isEmpty ? 'Community post' : post.title,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    if (excerpt.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(excerpt,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 13, color: PlayerColors.muted)),
+                    ],
+                    const SizedBox(height: 6),
+                    Text(
+                      '${post.author?.username ?? 'Community'} · ${DateFormat('MMM d').format(post.createdAt.toLocal())}',
+                      style: const TextStyle(
+                          color: PlayerColors.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
+
+  Widget _pulse() => Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const CardHeading('Community pulse'),
+            _events(),
+            const SizedBox(height: 12),
+            _friends(),
+            const Divider(height: 28, color: PlayerColors.border),
+            _activity(),
+          ],
+        ),
+      );
+
+  Widget _events() => Section<List<Event>>(
+        name: 'events',
+        generation: _generation,
+        load: EventService(_api).getActiveEvents,
+        builder: (context, events, _) => PulseRow(
+          icon: Icons.calendar_today_outlined,
+          title: 'Events',
+          subtitle: events.isEmpty
+              ? 'None scheduled yet'
+              : events
+                  .take(3)
+                  .map((e) => e.startDate == null
+                      ? e.title
+                      : '${e.title} · ${DateFormat('MMM d').format(e.startDate!.toLocal())}')
+                  .join('\n'),
+        ),
+      );
+
+  Widget _friends() => Section<List<OnlineFriend>>(
+        name: 'friends',
+        generation: _generation,
+        load: () async => onlineFriends(
+            await _data('/api/social/connections/'), widget.user.id),
+        builder: (context, friends, _) => PulseRow(
+          icon: Icons.group_outlined,
+          title: 'Friends online',
+          subtitle: friends.isEmpty
+              ? 'No one right now'
+              : '${friends.length} online',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final friend in friends.take(3))
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: UserAvatar(
+                      name: friend.username, image: friend.avatar, radius: 13),
+                ),
+              const SizedBox(width: 4),
+              OutlinedButton(
+                onPressed: () => _open(
+                    ConnectionsScreen(api: _api, myId: widget.user.id)),
+                child: const Text('Find friends'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _activity() => Section<List<ActivityItem>>(
+        name: 'recent activity',
+        generation: _generation,
+        load: () async => asList(
+            await _data('/api/analytics/recent-activity/?limit=2'),
+            ActivityItem.fromJson),
+        builder: (context, items, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('RECENT ACTIVITY',
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: PlayerColors.muted)),
+            if (items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('No recent activity yet.',
+                    style: TextStyle(color: PlayerColors.muted)),
+              ),
+            for (final item in items)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Row(
+                  children: [
+                    UserAvatar(
+                        name: item.actorName,
+                        image: item.actorAvatar,
+                        radius: 16),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text.rich(
+                            TextSpan(children: [
+                              TextSpan(
+                                  text: item.actorName,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700)),
+                              TextSpan(text: ' ${item.action}'),
+                            ]),
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                          if (item.createdAt != null)
+                            Text(
+                              formatRelativeTime(
+                                  item.createdAt!, DateTime.now()),
+                              style: const TextStyle(
+                                  fontSize: 12, color: PlayerColors.muted),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
 }

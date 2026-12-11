@@ -50,7 +50,6 @@ class _SupportChatTabState extends State<SupportChatTab> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
-        backgroundColor: AppTheme.background,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -69,7 +68,6 @@ class _SupportChatTabState extends State<SupportChatTab> {
 
     if (_errorMessage != null || _room == null) {
       return Scaffold(
-        backgroundColor: AppTheme.background,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
