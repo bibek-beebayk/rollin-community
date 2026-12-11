@@ -5,11 +5,13 @@ import '../api/api_client.dart';
 import '../models/games.dart';
 import '../models/home.dart';
 import '../providers/auth_provider.dart';
-import '../theme/app_theme.dart';
+import '../theme/player_theme.dart';
 import '../utils/format.dart';
 import '../utils/json_parse.dart';
 import '../widgets/panels.dart';
+import '../widgets/player_ui.dart';
 import '../widgets/section.dart';
+import '../widgets/user_avatar.dart';
 import 'games/favorites.dart';
 import 'games/game_cards.dart';
 import 'games/game_details_screen.dart';
@@ -66,6 +68,9 @@ class _GamesViewState extends State<GamesView> {
   /// The newest win of each game, filled in after the games load.
   Map<String, RecentWin> _lastWins = {};
 
+  /// Artwork by game slug, for the recently played tiles.
+  Map<String, String> _thumbnails = {};
+
   @override
   void initState() {
     super.initState();
@@ -91,6 +96,13 @@ class _GamesViewState extends State<GamesView> {
   Future<List<Game>> _loadGames() async {
     final games = asList(await _data('/api/games/'), Game.fromJson);
     _loadLastWins(games);
+    if (mounted) {
+      setState(() => _thumbnails = {
+            for (final game in games)
+              if (mediaUrl(game.thumbnail) != null)
+                game.slug: mediaUrl(game.thumbnail)!,
+          });
+    }
     return games;
   }
 
@@ -132,8 +144,7 @@ class _GamesViewState extends State<GamesView> {
         onRefresh: _refresh,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          // The bottom space keeps the last card above the navigation bar.
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -176,30 +187,38 @@ class _GamesViewState extends State<GamesView> {
             asMap(await _data('/api/games/stats/?range=week'))),
         builder: (context, stats, _) {
           final total = stats.total;
-          Widget tile(String label, String value) => Expanded(
-                child: Column(
-                  children: [
-                    Text(value,
-                        style: const TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.bold)),
-                    Text(label,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            color: AppTheme.textSecondary, fontSize: 12)),
-                  ],
-                ),
-              );
-          return Panel(
-            child: Row(
-              children: [
-                tile('Rounds this week', formatPoints(total.roundsPlayed)),
-                tile('Wins', formatPoints(total.totalWins)),
-                tile(
-                    'Best multiplier',
-                    total.highestMultiplier == null
-                        ? '-'
-                        : formatMultiplier(total.highestMultiplier!)),
-              ],
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: StatTile(
+                        icon: Icons.sports_esports_outlined,
+                        value: formatPoints(total.roundsPlayed),
+                        label: 'Rounds this week'),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: StatTile(
+                        icon: Icons.emoji_events_outlined,
+                        color: PlayerColors.gold,
+                        value: formatPoints(total.totalWins),
+                        label: 'Wins'),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: StatTile(
+                        icon: Icons.trending_up,
+                        color: Colors.greenAccent,
+                        value: total.highestMultiplier == null
+                            ? '-'
+                            : formatMultiplier(total.highestMultiplier!),
+                        label: 'Best multiplier'),
+                  ),
+                ],
+              ),
             ),
           );
         },
@@ -215,19 +234,26 @@ class _GamesViewState extends State<GamesView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SectionTitle('Continue playing'),
-                  for (final game in games.take(3))
-                    Panel(
-                      padding: EdgeInsets.zero,
-                      child: ListTile(
-                        leading: Text(game.emoji,
-                            style: const TextStyle(fontSize: 26)),
-                        title: Text(game.label),
-                        subtitle: Text(
-                            'Last played ${formatRelativeTime(game.playedAt, DateTime.now())}'),
-                        trailing: const Icon(Icons.play_arrow),
-                        onTap: () => _play(game.slug),
-                      ),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final game in games.take(3))
+                          Padding(
+                            padding: const EdgeInsets.only(right: 12),
+                            child: GameTile(
+                              name: game.label,
+                              detail:
+                                  'Last played ${formatRelativeTime(game.playedAt, DateTime.now())}',
+                              emoji: game.emoji,
+                              image: _thumbnails[game.slug],
+                              onTap: () => _play(game.slug),
+                            ),
+                          ),
+                      ],
                     ),
+                  ),
+                  const SizedBox(height: 12),
                 ],
               ),
       );
@@ -270,48 +296,68 @@ class _GamesViewState extends State<GamesView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GameThumbnail(
-              url: game.thumbnail,
-              fallback: info?.emoji ?? '🎮',
-              width: double.infinity,
-              height: 150),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 6, 8, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(game.name,
-                          style: const TextStyle(
-                              fontSize: 17, fontWeight: FontWeight.bold)),
-                    ),
-                    FavoriteButton(game.slug),
-                  ],
+          Stack(
+            children: [
+              GameThumbnail(
+                  url: game.thumbnail,
+                  fallback: info?.emoji ?? '🎮',
+                  width: double.infinity,
+                  height: 170),
+              if (info != null)
+                Positioned(
+                  left: 12,
+                  top: 12,
+                  child: TagPill(info.tag,
+                      color: PlayerColors.gold,
+                      textColor: PlayerColors.onGold),
                 ),
-                if (info != null)
-                  Text(
-                      '${info.tag} · RTP ${info.rtp} · Max ${info.maxWin}',
-                      style: const TextStyle(
-                          color: AppTheme.textSecondary, fontSize: 12)),
+              Positioned(
+                right: 6,
+                top: 6,
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                      color: Colors.black45, shape: BoxShape.circle),
+                  child: FavoriteButton(game.slug),
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(game.name, style: displayStyle(context, 19)),
+                if (info != null) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      TagPill('RTP ${info.rtp}'),
+                      TagPill('Max ${info.maxWin}'),
+                    ],
+                  ),
+                ],
                 if (win != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.only(top: 8),
                     child: Text('Last win · ${describeWin(win)}',
                         style: const TextStyle(
                             color: Colors.greenAccent, fontSize: 12)),
                   ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
+                const SizedBox(height: 12),
+                Row(
                   children: [
-                    FilledButton(
-                      onPressed:
-                          info == null ? null : () => _play(game.slug),
-                      child: Text(info == null ? 'Coming soon' : 'Play'),
+                    Expanded(
+                      child: info == null
+                          ? const FilledButton(
+                              onPressed: null, child: Text('Coming soon'))
+                          : GradientButton('Play',
+                              onPressed: () => _play(game.slug)),
                     ),
-                    TextButton(
+                    const SizedBox(width: 10),
+                    OutlinedButton(
                         onPressed: details, child: const Text('Details')),
                   ],
                 ),
@@ -338,7 +384,7 @@ class _GamesViewState extends State<GamesView> {
                     padding: EdgeInsets.only(bottom: 10),
                     child: Text(
                         'Tap a game to get its download link or ask our support team for help.',
-                        style: TextStyle(color: AppTheme.textSecondary)),
+                        style: TextStyle(color: PlayerColors.muted)),
                   ),
                   for (final game in games)
                     Panel(

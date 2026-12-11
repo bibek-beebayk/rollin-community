@@ -7,10 +7,11 @@ import '../../models/streak.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/points_service.dart';
 import '../../services/streak_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/player_theme.dart';
 import '../../utils/format.dart';
 import '../../utils/points_activity.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/player_ui.dart';
 import 'redeem_points_sheet.dart';
 import 'streak_card.dart';
 
@@ -64,31 +65,43 @@ class RewardsScreen extends StatelessWidget {
                 streak: data.streak!, service: streaks, onChanged: reload),
           if (data.info.earnActions.isNotEmpty) ...[
             const SectionTitle('Ways to earn'),
-            for (final action in data.info.earnActions.take(8))
-              Panel(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(action.label,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold)),
-                          if (action.description.isNotEmpty)
-                            Text(action.description,
-                                style: const TextStyle(
-                                    color: AppTheme.textSecondary,
-                                    fontSize: 12)),
-                        ],
-                      ),
+            Panel(
+              child: Column(
+                children: [
+                  for (final (i, action)
+                      in data.info.earnActions.take(8).indexed) ...[
+                    if (i > 0)
+                      const Divider(height: 22, color: PlayerColors.border),
+                    Row(
+                      children: [
+                        const IconTile(Icons.bolt, color: PlayerColors.gold),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(action.label,
+                                  style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700)),
+                              if (action.description.isNotEmpty)
+                                Text(action.description,
+                                    style: const TextStyle(
+                                        color: PlayerColors.muted,
+                                        fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        TagPill('+${formatPoints(action.pointsValue)} RP',
+                            color: PlayerColors.gold.withValues(alpha: 0.16),
+                            textColor: PlayerColors.gold),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    Text('+${formatPoints(action.pointsValue)} RP',
-                        style: const TextStyle(color: AppTheme.accent)),
                   ],
-                ),
+                ],
               ),
+            ),
           ],
           const SectionTitle('Recent activity'),
           // A new key on each refresh reloads the history too.
@@ -138,22 +151,22 @@ class _BalanceCard extends StatelessWidget {
     final active = balance.activeRedemption;
 
     return Panel(
-      borderColor: AppTheme.accent.withValues(alpha: 0.35),
+      borderColor: PlayerColors.gold.withValues(alpha: 0.45),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('Current Reward Points',
-              style: TextStyle(color: AppTheme.textSecondary)),
+              style: TextStyle(color: PlayerColors.muted)),
           const SizedBox(height: 4),
           Text('⭐ ${formatPoints(balance.balance)}',
-              style:
-                  const TextStyle(fontSize: 34, fontWeight: FontWeight.bold)),
+              style: displayStyle(context, 38, color: PlayerColors.gold)),
           if (info.rpToCreditRate > 0)
             Text(
                 '≈ ${formatMoney(balance.balance * info.rpToCreditRate)} credit'),
           Text('Lifetime earned ${formatPoints(balance.lifetimeEarned)}',
-              style: const TextStyle(
-                  color: AppTheme.textSecondary, fontSize: 12)),
+              style:
+                  const TextStyle(color: PlayerColors.muted, fontSize: 12)),
           const SizedBox(height: 12),
           ProgressBar(minimum > 0 ? balance.balance / minimum : 1),
           const SizedBox(height: 6),
@@ -167,15 +180,14 @@ class _BalanceCard extends StatelessWidget {
           if (active != null)
             Text(
               'Redemption request for ${formatPoints(active.pointsAmount)} points · ${active.statusLabel}',
-              style: const TextStyle(color: AppTheme.accent),
+              style: const TextStyle(color: PlayerColors.gold),
             )
           else
             SizedBox(
               width: double.infinity,
-              child: FilledButton(
-                onPressed: ready ? () => _redeem(context) : null,
-                child: const Text('Redeem'),
-              ),
+              child: GoldButton('Redeem',
+                  large: true,
+                  onPressed: ready ? () => _redeem(context) : null),
             ),
         ],
       ),
@@ -238,8 +250,8 @@ class _ActivityState extends State<_Activity> {
         children.add(Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 6),
           child: Text(day,
-              style: const TextStyle(
-                  color: AppTheme.textSecondary, fontSize: 12)),
+              style:
+                  const TextStyle(color: PlayerColors.muted, fontSize: 12)),
         ));
       }
       children.add(row.isRun ? _runTile(row) : _entryTile(row.first));

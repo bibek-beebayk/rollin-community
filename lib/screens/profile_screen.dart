@@ -12,10 +12,11 @@ import '../providers/auth_provider.dart';
 import '../services/points_service.dart';
 import '../services/streak_service.dart';
 import '../services/xp_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/player_theme.dart';
 import '../utils/format.dart';
 import '../utils/json_parse.dart';
 import '../widgets/panels.dart';
+import '../widgets/player_ui.dart';
 import '../widgets/rank_badge.dart';
 import '../widgets/section.dart';
 import '../widgets/user_avatar.dart';
@@ -129,8 +130,7 @@ class _ProfileViewState extends State<ProfileView> {
         onRefresh: _refresh,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          // The bottom space keeps the last card above the navigation bar.
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -152,18 +152,29 @@ class _ProfileViewState extends State<ProfileView> {
               const SectionTitle('Stats'),
               _Stats(api: _api, generation: _generation),
               const SectionTitle('More'),
-              _link(Icons.campaign_outlined, 'Announcements',
-                  'News from the Rollin team', AnnouncementsScreen(api: _api)),
-              _link(Icons.card_giftcard, 'Rewards',
-                  'Points, redemption and login streak', RewardsScreen(api: _api)),
-              _link(Icons.flag_outlined, 'Challenges',
-                  'Daily, weekly and special', ChallengesScreen(api: _api)),
-              _link(Icons.military_tech_outlined, 'Rollin Levels',
-                  'Ranks and perks', LevelsScreen(api: _api)),
-              _link(Icons.leaderboard_outlined, 'Leaderboards',
-                  'Top XP, wins and activity', LeaderboardsScreen(api: _api)),
-              _link(Icons.settings_outlined, 'Settings',
-                  'Account, help and legal', const SettingsScreen()),
+              Panel(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  children: [
+                    _link(Icons.campaign_outlined, 'Announcements',
+                        'News from the Rollin team',
+                        AnnouncementsScreen(api: _api)),
+                    _link(Icons.card_giftcard, 'Rewards',
+                        'Points, redemption and login streak',
+                        RewardsScreen(api: _api)),
+                    _link(Icons.flag_outlined, 'Challenges',
+                        'Daily, weekly and special',
+                        ChallengesScreen(api: _api)),
+                    _link(Icons.military_tech_outlined, 'Rollin Levels',
+                        'Ranks and perks', LevelsScreen(api: _api)),
+                    _link(Icons.leaderboard_outlined, 'Leaderboards',
+                        'Top XP, wins and activity',
+                        LeaderboardsScreen(api: _api)),
+                    _link(Icons.settings_outlined, 'Settings',
+                        'Account, help and legal', const SettingsScreen()),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -172,127 +183,149 @@ class _ProfileViewState extends State<ProfileView> {
   }
 
   Widget _link(IconData icon, String title, String subtitle, Widget page) =>
-      Panel(
-        padding: EdgeInsets.zero,
-        child: ListTile(
-          leading: Icon(icon),
-          title: Text(title),
-          subtitle: Text(subtitle),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _open(page),
+      ListTile(
+        leading: IconTile(icon),
+        title: Text(title,
+            style:
+                const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+        subtitle: Text(subtitle,
+            style: const TextStyle(fontSize: 12, color: PlayerColors.muted)),
+        trailing: const Icon(Icons.chevron_right, color: PlayerColors.muted),
+        onTap: () => _open(page),
+      );
+
+  Widget _identity(User user) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(16, 22, 16, 18),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          border:
+              Border.all(color: PlayerColors.gold.withValues(alpha: 0.4)),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF4A14A8), Color(0xFF230D55), Color(0xFF130833)],
+            stops: [0, 0.55, 1],
+          ),
+        ),
+        child: Column(
+          children: [
+            Stack(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: const BoxDecoration(
+                      color: PlayerColors.gold, shape: BoxShape.circle),
+                  child: UserAvatar(
+                      name: user.username,
+                      image: user.profilePicture ?? user.avatar,
+                      radius: 46),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: IconButton.filled(
+                    iconSize: 18,
+                    tooltip: 'Change photo',
+                    onPressed: _uploading ? null : _changePhoto,
+                    icon: _uploading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.camera_alt),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(width: 48),
+                Flexible(
+                  child: Text(user.username,
+                      overflow: TextOverflow.ellipsis,
+                      style: displayStyle(context, 24)),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.edit, size: 18),
+                  tooltip: 'Edit username',
+                  onPressed: _editUsername,
+                ),
+              ],
+            ),
+            Text('Player · ${user.email}',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.white.withValues(alpha: 0.78))),
+          ],
         ),
       );
 
-  Widget _identity(User user) => Column(
-        children: [
-          Stack(
-            children: [
-              UserAvatar(
-                  name: user.username,
-                  image: user.profilePicture ?? user.avatar,
-                  radius: 48),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: IconButton.filled(
-                  iconSize: 18,
-                  tooltip: 'Change photo',
-                  onPressed: _uploading ? null : _changePhoto,
-                  icon: _uploading
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.camera_alt),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const SizedBox(width: 48),
-              Flexible(
-                child: Text(user.username,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 22, fontWeight: FontWeight.bold)),
-              ),
-              IconButton(
-                icon: const Icon(Icons.edit, size: 18),
-                tooltip: 'Edit username',
-                onPressed: _editUsername,
-              ),
-            ],
-          ),
-          Text('Player · ${user.email}',
-              style: const TextStyle(color: AppTheme.textSecondary)),
-          const SizedBox(height: 16),
-        ],
-      );
-
   Widget _rankProgress(XpStatus xp) => Panel(
-        borderColor: tierColor(xp.rank),
         onTap: () => _open(LevelsScreen(api: _api)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Row(
-              children: [
-                RankBadge(rank: xp.rank, badgeUrl: xp.rankBadgeUrl, size: 36),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(xp.rankLabel.toUpperCase(),
-                      style: TextStyle(
-                          color: tierColor(xp.rank),
-                          fontWeight: FontWeight.bold)),
-                ),
-                Text(xp.nextRankXp == null
-                    ? '${formatPoints(xp.totalXp)} XP'
-                    : '${formatPoints(xp.totalXp)} / ${formatPoints(xp.nextRankXp!)} XP'),
-              ],
+            ProgressRing(
+              value: xp.nextRank == null ? 1 : xp.rankProgressPercent / 100,
+              size: 84,
+              stroke: 7,
+              child:
+                  RankBadge(rank: xp.rank, badgeUrl: xp.rankBadgeUrl, size: 36),
             ),
-            const SizedBox(height: 10),
-            ProgressBar(
-                xp.nextRank == null ? 1 : xp.rankProgressPercent / 100,
-                color: tierColor(xp.rank)),
-            const SizedBox(height: 6),
-            Text(
-              xp.nextRank == null
-                  ? 'Top rank reached'
-                  : '${formatPoints(xp.xpToNextRank)} XP to the next rank',
-              style: const TextStyle(
-                  color: AppTheme.textSecondary, fontSize: 12),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(xp.rankLabel.toUpperCase(),
+                      style: displayStyle(context, 18,
+                          color: tierColor(xp.rank))),
+                  const SizedBox(height: 4),
+                  Text(
+                      xp.nextRankXp == null
+                          ? '${formatPoints(xp.totalXp)} XP'
+                          : '${formatPoints(xp.totalXp)} / ${formatPoints(xp.nextRankXp!)} XP',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Text(
+                    xp.nextRank == null
+                        ? 'Top rank reached'
+                        : '${formatPoints(xp.xpToNextRank)} XP to the next rank',
+                    style: const TextStyle(
+                        color: PlayerColors.muted, fontSize: 12),
+                  ),
+                ],
+              ),
             ),
+            const Icon(Icons.chevron_right, color: PlayerColors.muted),
           ],
         ),
       );
 
   /// Four tiles, including the next reward the streak will earn.
   Widget _quickStats() {
-    Widget tile<T>(String title, Future<T> Function() load,
-            String Function(T) value, Widget Function() page) =>
+    Widget tile<T>(String title, IconData icon, Color color,
+            Future<T> Function() load, String Function(T) value,
+            Widget Function() page) =>
         Expanded(
           child: Section<T>(
             name: title.toLowerCase(),
             generation: _generation,
             load: load,
-            builder: (context, data, _) => Panel(
-              onTap: () => _open(page()),
-              child: Column(
-                children: [
-                  Text(title,
-                      style: const TextStyle(
-                          color: AppTheme.textSecondary, fontSize: 12)),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(value(data),
-                        style: const TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.bold)),
-                  ),
-                ],
+            builder: (context, data, _) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SizedBox(
+                width: double.infinity,
+                child: StatTile(
+                  icon: icon,
+                  color: color,
+                  value: value(data),
+                  label: title,
+                  onTap: () => _open(page()),
+                ),
               ),
             ),
           ),
@@ -305,12 +338,16 @@ class _ProfileViewState extends State<ProfileView> {
           children: [
             tile<PointsBalance>(
                 'Reward points',
+                Icons.star_outline,
+                PlayerColors.gold,
                 PointsService(_api).getBalance,
                 (p) => formatPoints(p.balance),
                 () => RewardsScreen(api: _api)),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             tile<XpStatus>(
                 'Global rank',
+                Icons.leaderboard_outlined,
+                PlayerColors.link,
                 XpService(_api).getStatus,
                 (x) => x.globalRank > 0 ? '#${formatPoints(x.globalRank)}' : '—',
                 () => LeaderboardsScreen(api: _api)),
@@ -321,13 +358,17 @@ class _ProfileViewState extends State<ProfileView> {
           children: [
             tile<LoginStreak>(
                 'Login streak',
+                Icons.local_fire_department_outlined,
+                const Color(0xFFFB923C),
                 StreakService(_api).getStreak,
                 (s) =>
                     '${s.currentStreak} ${s.currentStreak == 1 ? 'day' : 'days'}',
                 () => RewardsScreen(api: _api)),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             tile<LoginStreak>(
                 'Next streak reward',
+                Icons.card_giftcard,
+                Colors.greenAccent,
                 StreakService(_api).getStreak,
                 (s) => s.rewardAvailable
                     ? 'Ready!'
@@ -510,7 +551,7 @@ class _StatsState extends State<_Stats> {
                       ? '${game.totalWins} / ${game.roundsPlayed} wins · ${game.winRate}%'
                       : 'No rounds yet',
                   style: const TextStyle(
-                      color: AppTheme.textSecondary, fontSize: 12),
+                      color: PlayerColors.muted, fontSize: 12),
                 ),
               ],
             ),

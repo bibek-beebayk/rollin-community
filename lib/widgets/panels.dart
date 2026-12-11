@@ -53,8 +53,9 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 10),
         child: Text(text,
-            style:
-                const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            style: Theme.of(context).extension<PanelStyle>() != null
+                ? displayStyle(context, 18)
+                : const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
       );
 }
 

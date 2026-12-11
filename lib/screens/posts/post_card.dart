@@ -3,7 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../api/api_client.dart';
 import '../../models/social.dart';
 import '../../services/social_api.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/player_theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/user_avatar.dart';
@@ -89,10 +89,10 @@ class _PostCardState extends State<PostCard> {
     final link = Uri.tryParse(post.link ?? '');
     final canOpenLink =
         link != null && (link.isScheme('http') || link.isScheme('https'));
-    const muted = TextStyle(fontSize: 12, color: AppTheme.textSecondary);
+    const muted = TextStyle(fontSize: 12, color: PlayerColors.muted);
     return Panel(
       onTap: widget.full ? null : _open,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -147,9 +147,7 @@ class _PostCardState extends State<PostCard> {
           ),
           if (post.title.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(post.title,
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(post.title, style: displayStyle(context, 17)),
           ],
           if (text.isNotEmpty) ...[
             const SizedBox(height: 6),
@@ -177,6 +175,7 @@ class _PostCardState extends State<PostCard> {
                   launchUrl(link, mode: LaunchMode.externalApplication),
             ),
           ],
+          const Divider(height: 22, color: PlayerColors.border),
           Row(
             children: [
               TextButton.icon(
@@ -246,7 +245,7 @@ class _PostImagesState extends State<_PostImages> {
     final images = widget.images;
     final page = _page.clamp(0, images.length - 1);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       child: AspectRatio(
         aspectRatio: 4 / 3,
         child: images.length == 1

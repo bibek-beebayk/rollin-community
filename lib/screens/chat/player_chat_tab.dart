@@ -6,9 +6,10 @@ import '../../models/room.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../services/social_api.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/player_theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/player_ui.dart';
 import '../../widgets/user_avatar.dart';
 import '../social/social_widgets.dart';
 import 'browse_groups_screen.dart';
@@ -199,7 +200,7 @@ class _PlayerChatViewState extends State<PlayerChatView> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
-                      color: unread > 0 ? Colors.white : AppTheme.textSecondary,
+                      color: unread > 0 ? Colors.white : PlayerColors.muted,
                       fontWeight: unread > 0 ? FontWeight.w600 : null,
                     ),
                   ),
@@ -216,7 +217,7 @@ class _PlayerChatViewState extends State<PlayerChatView> {
                   if (time != null)
                     Text(formatRelativeTime(time, DateTime.now()),
                         style: const TextStyle(
-                            fontSize: 11, color: AppTheme.textSecondary)),
+                            fontSize: 11, color: PlayerColors.muted)),
                   if (unread > 0) ...[
                     const SizedBox(height: 4),
                     _badge(unread),
@@ -227,23 +228,71 @@ class _PlayerChatViewState extends State<PlayerChatView> {
         ),
       );
 
-  Widget _supportCard(Room room) => _row(
-        key: const ValueKey('support'),
-        borderColor: AppTheme.accent.withValues(alpha: 0.7),
-        avatar: const CircleAvatar(
-          backgroundColor: AppTheme.accent,
-          child: Icon(Icons.support_agent, color: Colors.black),
+  /// Support gets the gold-edged card, so help is always easy to find.
+  Widget _supportCard(Room room) {
+    final waiting = (room.queuePosition ?? 0) > 0;
+    final status = waiting
+        ? 'You’re #${room.queuePosition} in line'
+        : room.staffOnline
+            ? 'Online · usually replies in ~5 min'
+            : 'Away · replies may be delayed';
+    return Padding(
+      key: const ValueKey('support'),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.transparent,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border:
+                Border.all(color: PlayerColors.gold.withValues(alpha: 0.5)),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF4A14A8), Color(0xFF1E0C48)],
+            ),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: () => _open(room),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  const CircleAvatar(
+                    radius: 24,
+                    backgroundColor: PlayerColors.gold,
+                    child:
+                        Icon(Icons.support_agent, color: PlayerColors.onGold),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Rollin Support',
+                            style: displayStyle(context, 17)),
+                        const SizedBox(height: 2),
+                        Text(status,
+                            style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.white.withValues(alpha: 0.8))),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (room.unreadCount > 0)
+                    _badge(room.unreadCount)
+                  else
+                    const Icon(Icons.chevron_right),
+                ],
+              ),
+            ),
+          ),
         ),
-        title: 'Rollin Support',
-        subtitle: (room.queuePosition ?? 0) > 0
-            ? 'You’re #${room.queuePosition} in line'
-            : room.staffOnline
-                ? 'Online · usually replies in ~5 min'
-                : 'Away · replies may be delayed',
-        time: room.lastActivity,
-        unread: room.unreadCount,
-        onTap: () => _open(room),
-      );
+      ),
+    );
+  }
 
   Widget _requestRow(Room room) {
     final incoming = room.requestDirection == 'incoming';
@@ -277,7 +326,7 @@ class _PlayerChatViewState extends State<PlayerChatView> {
         key: ValueKey('chat-${room.id}'),
         avatar: room.roomType == 'group'
             ? const CircleAvatar(
-                backgroundColor: AppTheme.primary,
+                backgroundColor: PlayerColors.purple,
                 child: Icon(Icons.group, color: Colors.white),
               )
             : Badge(
@@ -343,8 +392,19 @@ class _PlayerChatViewState extends State<PlayerChatView> {
         ),
         for (final room in groups) _chatRow(room),
         if (groups.isEmpty)
-          const Text('You haven’t joined any groups.',
-              style: TextStyle(color: AppTheme.textSecondary)),
+          Panel(
+            onTap: _browseGroups,
+            child: const Row(
+              children: [
+                IconTile(Icons.group_add_outlined),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text('You haven’t joined any groups.',
+                      style: TextStyle(color: PlayerColors.muted)),
+                ),
+              ],
+            ),
+          ),
       ],
       if (searching && nothing)
         Padding(

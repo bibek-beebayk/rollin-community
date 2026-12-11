@@ -4,8 +4,9 @@ import '../../api/api_client.dart';
 import '../../models/social.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/social_api.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/player_theme.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/player_ui.dart';
 import '../social/connections_screen.dart';
 import 'my_posts_screen.dart';
 import 'post_card.dart';
@@ -111,6 +112,21 @@ class _PostsViewState extends State<PostsView> {
               posts.where((post) => post.author.isStaff).toList(),
           };
           return [
+            Panel(
+              padding: const EdgeInsets.all(12),
+              onTap: () => _push(PostEditorScreen(api: widget.api)),
+              child: const Row(
+                children: [
+                  IconTile(Icons.edit_outlined),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text('Share something with the community',
+                        style: TextStyle(color: PlayerColors.muted)),
+                  ),
+                  Icon(Icons.image_outlined, color: PlayerColors.muted),
+                ],
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: SegmentedButton<FeedTab>(
@@ -125,11 +141,18 @@ class _PostsViewState extends State<PostsView> {
               ),
             ),
             if (visible.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 48),
-                child: Text(_tab.emptyMessage,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppTheme.textSecondary)),
+              Panel(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 36),
+                child: Column(
+                  children: [
+                    const IconTile(Icons.forum_outlined),
+                    const SizedBox(height: 12),
+                    Text(_tab.emptyMessage,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: PlayerColors.muted)),
+                  ],
+                ),
               ),
             for (final post in visible)
               PostCard(

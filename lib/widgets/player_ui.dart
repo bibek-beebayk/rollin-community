@@ -468,3 +468,73 @@ class PulseRow extends StatelessWidget {
         ],
       );
 }
+
+/// A number with a small icon above and a label below.
+class StatTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String value;
+  final String label;
+  final VoidCallback? onTap;
+
+  const StatTile({
+    super.key,
+    required this.icon,
+    required this.value,
+    required this.label,
+    this.color = PlayerColors.link,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: PlayerColors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: PlayerColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+            child: Column(
+              children: [
+                IconTile(icon, color: color),
+                const SizedBox(height: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(value, style: displayStyle(context, 20)),
+                ),
+                const SizedBox(height: 2),
+                Text(label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 12, color: PlayerColors.muted)),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// A small colored label, such as a game's "New".
+class TagPill extends StatelessWidget {
+  final String text;
+  final Color color;
+  final Color textColor;
+
+  const TagPill(this.text,
+      {super.key,
+      this.color = PlayerColors.track,
+      this.textColor = Colors.white});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: ShapeDecoration(color: color, shape: const StadiumBorder()),
+        child: Text(text,
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w700, color: textColor)),
+      );
+}

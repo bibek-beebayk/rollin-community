@@ -98,6 +98,37 @@ ThemeData playerTheme() {
       style: TextButton.styleFrom(foregroundColor: PlayerColors.link),
     ),
     dialogTheme: const DialogThemeData(backgroundColor: PlayerColors.raised),
+    chipTheme: base.chipTheme.copyWith(
+      backgroundColor: PlayerColors.card,
+      selectedColor: PlayerColors.purple,
+      side: const BorderSide(color: PlayerColors.border),
+      shape: pill,
+      showCheckmark: false,
+      labelStyle: const TextStyle(
+          fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected)
+                ? PlayerColors.purple
+                : PlayerColors.card),
+        foregroundColor: const WidgetStatePropertyAll(Colors.white),
+        side: const WidgetStatePropertyAll(
+            BorderSide(color: PlayerColors.border)),
+      ),
+    ),
+    inputDecorationTheme: base.inputDecorationTheme.copyWith(
+      fillColor: PlayerColors.card,
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: PlayerColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: PlayerColors.purple),
+      ),
+    ),
     extensions: const [
       PanelStyle(
           color: PlayerColors.card, border: PlayerColors.border, radius: 22),
