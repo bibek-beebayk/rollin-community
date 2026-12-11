@@ -1,3 +1,7 @@
+import '../services/content_api.dart';
+import 'staff/announcements_manage_screen.dart';
+import 'staff/faqs_manage_screen.dart';
+import 'staff/moderation_screen.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -627,6 +631,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               onTap: () => _showLogoutConfirmation(context),
             ),
+            if (user != null && user.isStaff) ...[
+              const SizedBox(height: 32),
+              const Text(
+                'MANAGE CONTENT',
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _pageTile(
+                  Icons.shield_outlined,
+                  'Post moderation',
+                  () => ModerationScreen(
+                      content:
+                          ContentApi(context.read<AuthProvider>().apiClient),
+                      myId: user.id)),
+              _pageTile(
+                  Icons.campaign_outlined,
+                  'Announcements',
+                  () => AnnouncementsManageScreen(
+                      content:
+                          ContentApi(context.read<AuthProvider>().apiClient))),
+              _pageTile(
+                  Icons.quiz_outlined,
+                  'Manage FAQs',
+                  () => FaqsManageScreen(
+                      content:
+                          ContentApi(context.read<AuthProvider>().apiClient))),
+            ],
             const SizedBox(height: 32),
             const Text(
               'HELP AND INFORMATION',

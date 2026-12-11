@@ -41,9 +41,9 @@ Sizes: (S) small, (M) medium, (L) large.
 
 ## Phase 6: Content
 
-- [ ] **Post moderation** (M): recent / pinned / hidden / staff tabs, search; hide, restore, pin, unpin, delete. APIs: `/api/posts/staff/`, `/api/posts/{id}/staff-action/`
-- [ ] **Announcement management** (L): create and edit with cover image, audience, priority, pin and schedule; publish, unpublish, duplicate, delete; read counts. API: `/api/announcements/*`
-- [ ] **FAQ management** (S): add, edit, delete. API: `/api/faqs/`
+- [x] **Post moderation** (M): recent / pinned / hidden / staff tabs, search; hide, restore, pin, unpin, delete. APIs: `/api/posts/staff/`, `/api/posts/{id}/staff-action/`
+- [x] **Announcement management** (L): create and edit with cover image, audience, priority, pin and schedule; publish, unpublish, duplicate, delete; read counts. API: `/api/announcements/*`
+- [x] **FAQ management** (S): add, edit, delete. API: `/api/faqs/`
 
 ## Phase 7: Insights
 
