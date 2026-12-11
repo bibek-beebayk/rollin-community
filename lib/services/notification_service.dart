@@ -23,7 +23,6 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 class NotificationService {
   static final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   static bool _listenersBound = false;
-  static String? _lastRegisteredToken;
   static String? _lastHandledTapKey;
 
   static Future<void> _ensureFirebaseInitialized() async {
@@ -52,14 +51,12 @@ class NotificationService {
 
       debugPrint('DEBUG: Push permission status: ${settings.authorizationStatus}');
 
-      // 2. Get FCM token
+      // 2. Get FCM token. Register it every time: a different account may
+      // have signed in on this phone since the last call.
       final token = await _messaging.getToken();
       if (token != null) {
-        if (_lastRegisteredToken != token) {
-          debugPrint('DEBUG: FCM Token: $token');
-          await _registerToken(token, apiClient);
-          _lastRegisteredToken = token;
-        }
+        debugPrint('DEBUG: FCM Token: $token');
+        await _registerToken(token, apiClient);
       }
 
       if (_listenersBound) return;
@@ -68,7 +65,6 @@ class NotificationService {
       // 3. Listen for token refresh
       _messaging.onTokenRefresh.listen((newToken) {
         debugPrint('DEBUG: FCM Token refreshed: $newToken');
-        _lastRegisteredToken = newToken;
         _registerToken(newToken, apiClient);
       });
 
@@ -94,6 +90,17 @@ class NotificationService {
       }
     } catch (e) {
       debugPrint('DEBUG: Error initializing notifications: $e');
+    }
+  }
+
+  /// Discards this phone's token on sign-out, so it stops receiving the
+  /// account's notifications. The next sign-in gets a new one.
+  static Future<void> forgetDevice() async {
+    try {
+      if (Firebase.apps.isEmpty) return;
+      await _messaging.deleteToken().timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint('DEBUG: Error deleting FCM token: $e');
     }
   }
 

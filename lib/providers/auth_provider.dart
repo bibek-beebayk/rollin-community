@@ -5,6 +5,7 @@ import '../api/api_client.dart';
 import '../models/user.dart';
 import '../models/app_version.dart';
 import '../services/google_auth.dart';
+import '../services/notification_service.dart';
 
 class AuthProvider with ChangeNotifier {
   final ApiClient _apiClient = ApiClient();
@@ -189,6 +190,7 @@ class AuthProvider with ChangeNotifier {
     } catch (e) {
       debugPrint('Logout error: $e');
     } finally {
+      await NotificationService.forgetDevice();
       await _apiClient.clearTokens();
       _user = null;
       notifyListeners();
@@ -200,6 +202,7 @@ class AuthProvider with ChangeNotifier {
   /// and stays signed in, if the server refuses.
   Future<void> deleteAccount() async {
     await _apiClient.delete('/api/auth/delete-account/');
+    await NotificationService.forgetDevice();
     await _apiClient.clearTokens();
     _user = null;
     notifyListeners();
