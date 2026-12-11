@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/chat_provider.dart';
+import '../../services/dashboard_api.dart';
 import '../../services/requests_api.dart';
 import '../../services/support_api.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/station_heartbeat.dart';
 import '../settings_screen.dart';
+import 'home_screen.dart';
 import 'requests_screen.dart';
 import 'support_desk_screen.dart';
 
@@ -20,11 +22,18 @@ class StaffShell extends StatefulWidget {
 }
 
 class _StaffShellState extends State<StaffShell> {
-  /// The app opens on Chats.
-  int _tab = 1;
+  static const _chats = 2;
 
-  /// Tabs are built on first visit, then kept alive.
-  final Set<int> _visited = {1};
+  int _tab = 0;
+
+  /// Tabs are built on first visit, then kept alive. Chats is built from the
+  /// start because it sets up notifications.
+  final Set<int> _visited = {0, _chats};
+
+  void _openTab(int index) => setState(() {
+        _tab = index;
+        _visited.add(index);
+      });
 
   void _refreshStations() {
     final api = context.read<AuthProvider>().apiClient;
@@ -36,8 +45,16 @@ class _StaffShellState extends State<StaffShell> {
   @override
   Widget build(BuildContext context) {
     final api = context.read<AuthProvider>().apiClient;
+    final requests = RequestsApi(api);
+    final support = SupportApi(api);
     final pages = [
-      RequestsScreen(requests: RequestsApi(api), support: SupportApi(api)),
+      HomeScreen(
+        dashboard: DashboardApi(api),
+        requests: requests,
+        support: support,
+        onOpenChats: () => _openTab(_chats),
+      ),
+      RequestsScreen(requests: requests, support: support),
       const SupportDeskScreen(),
       const SettingsScreen(),
     ];
@@ -57,11 +74,13 @@ class _StaffShellState extends State<StaffShell> {
           backgroundColor: AppTheme.surface,
           indicatorColor: AppTheme.primary,
           selectedIndex: _tab,
-          onDestinationSelected: (index) => setState(() {
-            _tab = index;
-            _visited.add(index);
-          }),
+          onDestinationSelected: _openTab,
           destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home, color: Colors.white),
+              label: 'Home',
+            ),
             NavigationDestination(
               icon: Icon(Icons.redeem_outlined),
               selectedIcon: Icon(Icons.redeem, color: Colors.white),

@@ -5,12 +5,15 @@ class SupportSummary {
   /// Chats that have no station. They are picked up when someone joins one.
   final int unroutedCount;
   final int waitingTotal;
+  final DateTime? oldestWaiting;
 
-  const SupportSummary({this.unroutedCount = 0, this.waitingTotal = 0});
+  const SupportSummary(
+      {this.unroutedCount = 0, this.waitingTotal = 0, this.oldestWaiting});
 
   factory SupportSummary.fromJson(Map<String, dynamic> json) => SupportSummary(
         unroutedCount: asInt(json['unrouted_count']),
         waitingTotal: asInt(json['waiting_total']),
+        oldestWaiting: asDate(json['oldest_waiting_at']),
       );
 }
 

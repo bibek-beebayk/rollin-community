@@ -29,8 +29,17 @@ class RequestsScreen extends StatefulWidget {
   final RequestsApi requests;
   final SupportApi support;
 
-  const RequestsScreen(
-      {super.key, required this.requests, required this.support});
+  /// The filters it opens with.
+  final String initialStatus;
+  final String initialSource;
+
+  const RequestsScreen({
+    super.key,
+    required this.requests,
+    required this.support,
+    this.initialStatus = 'needs_action',
+    this.initialSource = '',
+  });
 
   @override
   State<RequestsScreen> createState() => _RequestsScreenState();
@@ -39,8 +48,8 @@ class RequestsScreen extends StatefulWidget {
 class _RequestsScreenState extends State<RequestsScreen> {
   final _search = TextEditingController();
   Timer? _debounce;
-  String _status = 'needs_action';
-  String _source = '';
+  late String _status = widget.initialStatus;
+  late String _source = widget.initialSource;
   bool _newestFirst = false;
 
   List<StaffRequest> _items = [];

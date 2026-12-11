@@ -49,6 +49,17 @@ const _rejectReasons = [
   };
 }
 
+/// Asks staff to confirm a change. Returns the note to send with it, or null
+/// if they cancel. Rejecting requires a reason.
+Future<String?> confirmReview(
+        BuildContext context, StaffRequest request, String action,
+        {String note = ''}) =>
+    showDialog<String>(
+      context: context,
+      builder: (_) =>
+          _ConfirmReview(request: request, action: action, note: note),
+    );
+
 /// One request in full. Pops `true` if it was changed.
 class RequestDetailScreen extends StatefulWidget {
   final StaffRequest request;
@@ -79,12 +90,8 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
   }
 
   Future<void> _review(String action) async {
-    // The confirmation returns the note to send, or null if cancelled.
-    final note = await showDialog<String>(
-      context: context,
-      builder: (_) => _ConfirmReview(
-          request: request, action: action, note: _note.text.trim()),
-    );
+    final note = await confirmReview(context, request, action,
+        note: _note.text.trim());
     if (note == null || !mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);

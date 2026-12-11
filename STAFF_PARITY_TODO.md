@@ -28,10 +28,10 @@ Sizes: (S) small, (M) medium, (L) large.
 
 ## Phase 4: Home dashboard
 
-- [ ] **Action needed** (M): pending and approved redemptions, unanswered support chats, how long the oldest has waited. API: `/api/analytics/home-stats/`
-- [ ] **Community health numbers** (S). Same API.
-- [ ] **Oldest requests with quick approve** (S): reuses Phase 3.
-- [ ] **Recent activity feed** (S): filter by type, load more. API: `/api/analytics/recent-activity/`
+- [x] **Action needed** (M): pending and approved redemptions, unanswered support chats, how long the oldest has waited. API: `/api/analytics/home-stats/`
+- [x] **Community health numbers** (S). Same API.
+- [x] **Oldest requests with quick approve** (S): reuses Phase 3.
+- [x] **Recent activity feed** (S): filter by type, load more. API: `/api/analytics/recent-activity/`
 
 ## Phase 5: Members
 
