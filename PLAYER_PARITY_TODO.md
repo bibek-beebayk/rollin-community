@@ -77,6 +77,7 @@ push notifications for chat, basic post feed and post detail, list of active eve
 - [x] **Delete account** (S). API: `/api/auth/delete-account/`
 - [x] **Email marketing opt-in on register** (S)
 - [x] **Open the right screen from every notification** (M): posts, announcements, connection requests. Only chat is handled today.
+- [x] **Google sign-in** (M). API: `/api/auth/google-login/`
 
 ## Not planned
 
@@ -88,6 +89,6 @@ push notifications for chat, basic post feed and post detail, list of active eve
 
 - [ ] **Verify reward links with the website** (S): add `/.well-known/assetlinks.json` to `chat-frontend/public/` so scratch and win links tapped in a browser or message open the app. Needs the SHA-256 certificate fingerprint from Play Console → Test and release → App integrity → App signing. Package name: `com.hirollin.community`.
 - [ ] **Event detail and registration** (M): tapping an event currently does nothing. The website's event page is built around one specific giveaway, so confirm it's still wanted. API: `/api/events/*` Waiting on that decision.
-- [ ] **Google sign-in** (M): also needs an Android OAuth client set up in Firebase. API: `/api/auth/google-login/` Blocked: `google-services.json` has no OAuth client yet.
 - [ ] **Appearance settings** (M): dark / light / system and accent color. Not started: needs the colors in nearly every screen reworked.
 - [ ] **Notification settings** (S): check first whether the website's toggles actually save anything. Checked: they don't save anything, so nothing to copy until the server stores these preferences.
+- [ ] **Google sign-in for released builds** (S): only the debug key is registered. In the Google Cloud project numbered 178215873544, add an Android OAuth client (package `com.hirollin.community`) with the SHA-1 from Play Console → App integrity → App signing, and another for the release key if the APK is shared outside Play.

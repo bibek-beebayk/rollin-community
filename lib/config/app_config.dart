@@ -27,6 +27,11 @@ class AppConfig {
     }
   }
 
+  /// The website's OAuth client ID (public). The backend only accepts Google
+  /// tokens issued for it.
+  static const String googleWebClientId =
+      '178215873544-vkekqui66hct1i12lpv26vg2babi1nf6.apps.googleusercontent.com';
+
   static String get envLabel => env.toUpperCase();
   static bool get isDev => env == 'dev';
   static bool get isStaging => env == 'staging';

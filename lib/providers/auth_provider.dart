@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../api/api_client.dart';
 import '../models/user.dart';
 import '../models/app_version.dart';
+import '../services/google_auth.dart';
 
 class AuthProvider with ChangeNotifier {
   final ApiClient _apiClient = ApiClient();
@@ -144,6 +145,26 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
+  /// Signs in, or creates a player account, from a Google ID token.
+  Future<void> loginWithGoogle(String idToken) async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final response = await _apiClient.post(
+        '/api/auth/google-login/',
+        body: {'credential': idToken},
+        skipAuth: true,
+      );
+      final data = response['data'] ?? response;
+      final user = User.fromJson(data['user']);
+      await _apiClient.setTokens(data['access'], data['refresh']);
+      _user = user;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   /// Called from the UpdateScreen when a user chooses to skip a non-mandatory update
   Future<void> skipUpdate() async {
     _needsUpdate = false;
@@ -171,6 +192,7 @@ class AuthProvider with ChangeNotifier {
       await _apiClient.clearTokens();
       _user = null;
       notifyListeners();
+      unawaited(GoogleAuth.signOut());
     }
   }
 

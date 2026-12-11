@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
+import '../services/google_auth.dart';
 import '../services/notification_service.dart';
 import '../widgets/custom_input.dart';
 import '../widgets/custom_button.dart';
@@ -23,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _rememberMe = false;
+  bool _googleBusy = false;
 
   @override
   void initState() {
@@ -79,6 +81,26 @@ class _LoginScreenState extends State<LoginScreen> {
           backgroundColor: Colors.redAccent,
         ),
       );
+    }
+  }
+
+  Future<void> _handleGoogleLogin() async {
+    final authProvider = context.read<AuthProvider>();
+    final chatProvider = context.read<ChatProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _googleBusy = true);
+    try {
+      final idToken = await GoogleAuth.signIn();
+      if (idToken == null) return;
+      await authProvider.loginWithGoogle(idToken);
+      unawaited(_preloadStaffSession(authProvider, chatProvider));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(e.toString().replaceAll('Exception: ', '')),
+        backgroundColor: Colors.redAccent,
+      ));
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
     }
   }
 
@@ -292,7 +314,52 @@ class _LoginScreenState extends State<LoginScreen> {
                         CustomButton(
                           text: 'Login',
                           onPressed: _handleLogin,
-                          isLoading: isLoading,
+                          isLoading: isLoading && !_googleBusy,
+                        ),
+
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            const Expanded(child: Divider()),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              child: Text('or',
+                                  style: TextStyle(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.6),
+                                      fontSize: 13)),
+                            ),
+                            const Expanded(child: Divider()),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: _googleBusy || isLoading
+                                ? null
+                                : _handleGoogleLogin,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                            ),
+                            icon: _googleBusy
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Text('G',
+                                    style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w800)),
+                            label: const Text('Continue with Google'),
+                          ),
                         ),
 
                         const SizedBox(height: 24),
