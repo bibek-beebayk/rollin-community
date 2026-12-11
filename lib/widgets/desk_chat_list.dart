@@ -35,7 +35,8 @@ class DeskChatList extends StatefulWidget {
 
 class _DeskChatListState extends State<DeskChatList> {
   final _search = TextEditingController();
-  DeskFilter _filter = DeskFilter.all;
+  DeskFilter _filter = DeskFilter.unanswered;
+  bool _searching = false;
   DeskSort _sort = DeskSort.longestWaiting;
   int? _stationId;
 
@@ -63,39 +64,55 @@ class _DeskChatListState extends State<DeskChatList> {
     );
 
     final controls = [
-        Wrap(
-          spacing: 8,
+        Row(
           children: [
-            for (final filter in DeskFilter.values)
-              ChoiceChip(
-                label: Text('${filter.label} '
-                    '${widget.chats.where((c) => matchesFilter(c, filter, widget.myId)).length}'),
-                selected: _filter == filter,
-                selectedColor: AppTheme.primary,
-                labelStyle: const TextStyle(color: Colors.white),
-                showCheckmark: false,
-                onSelected: (_) => setState(() => _filter = filter),
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  for (final filter in const [
+                    DeskFilter.unanswered,
+                    DeskFilter.mine,
+                    DeskFilter.all,
+                  ])
+                    ChoiceChip(
+                      label: Text('${filter.label} '
+                          '${widget.chats.where((c) => matchesFilter(c, filter, widget.myId)).length}'),
+                      selected: _filter == filter,
+                      selectedColor: AppTheme.primary,
+                      labelStyle: const TextStyle(color: Colors.white),
+                      showCheckmark: false,
+                      shape: const StadiumBorder(),
+                      side: const BorderSide(color: Color(0xFF3A3952)),
+                      onSelected: (_) => setState(() => _filter = filter),
+                    ),
+                ],
               ),
+            ),
+            IconButton(
+              icon: Icon(_searching ? Icons.close : Icons.search),
+              tooltip: _searching ? 'Close search' : 'Search chats',
+              onPressed: () => setState(() {
+                _searching = !_searching;
+                _search.clear();
+              }),
+            ),
           ],
         ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _search,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: 'Search by name or message',
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: _search.text.isEmpty
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.close),
-                    tooltip: 'Clear search',
-                    onPressed: () => setState(_search.clear),
-                  ),
+        if (_searching)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: TextField(
+              controller: _search,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: 'Search by name or message',
+                prefixIcon: Icon(Icons.search),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
         Row(
           children: [
             if (myStations.length > 1)
@@ -206,6 +223,7 @@ class _Menu<T> extends StatelessWidget {
       );
 }
 
+/// One chat: who, what they said, and how long they have waited.
 class DeskChatTile extends StatelessWidget {
   final Room chat;
   final int myId;
@@ -224,89 +242,115 @@ class DeskChatTile extends StatelessWidget {
     final since = chat.awaitingReply
         ? chat.waitingSince ?? chat.lastActivity
         : chat.lastActivity;
-    final urgent = chat.awaitingReply &&
-        since != null &&
-        DateTime.now().difference(since).inMinutes >= 5;
     final preview = chat.lastMessagePreview;
     final previewText = preview == null || preview.isEmpty
         ? 'No messages yet'
         : (chat.lastMessageSenderId == myId ? 'You: $preview' : preview);
-    final type = chat.client?.userType;
-    final details = [
-      if (type == 'agent') 'Agent',
-      if (chat.queueName != null) chat.queueName!,
+    final station = [
+      if (chat.client?.userType == 'agent') 'Agent',
+      chat.queueName ?? 'No station',
     ].join(' · ');
 
-    return Panel(
+    return InkWell(
       onTap: onTap,
-      padding: const EdgeInsets.all(12),
-      borderColor: urgent ? AppTheme.accent.withValues(alpha: 0.5) : null,
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: AppTheme.primary,
-            child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
-                style: const TextStyle(color: Colors.white)),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(name,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              const TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                    if (since != null) ...[
-                      if (chat.awaitingReply)
-                        Icon(Icons.schedule,
-                            size: 13,
-                            color: urgent ? AppTheme.accent : Colors.white60),
-                      const SizedBox(width: 3),
-                      Text(
-                        shortAge(since),
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: urgent ? AppTheme.accent : Colors.white60),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        previewText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 13, color: Colors.white70),
-                      ),
-                    ),
-                    if (chat.unreadCount > 0)
-                      Badge(
-                        label: Text(chat.unreadCount > 99
-                            ? '99+'
-                            : '${chat.unreadCount}'),
-                      ),
-                  ],
-                ),
-                if (details.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(details,
-                      style: const TextStyle(
-                          fontSize: 11, color: Colors.white38)),
-                ],
-              ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Color(0xFF24233A))),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 23,
+              backgroundColor: const Color(0xFF3B2A5C),
+              child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w600)),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          previewText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 13, color: Colors.white60),
+                        ),
+                      ),
+                      if (chat.unreadCount > 0) ...[
+                        const SizedBox(width: 6),
+                        Badge(
+                          label: Text(chat.unreadCount > 99
+                              ? '99+'
+                              : '${chat.unreadCount}'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 96),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (since != null)
+                    chat.awaitingReply
+                        ? _WaitPill(since)
+                        : Text(shortAge(since),
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.white60)),
+                  const SizedBox(height: 6),
+                  Text(station,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 11, color: Colors.white54)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// How long someone has waited: green under an hour, gold under a day, then
+/// red.
+class _WaitPill extends StatelessWidget {
+  final DateTime since;
+
+  const _WaitPill(this.since);
+
+  @override
+  Widget build(BuildContext context) {
+    final waited = DateTime.now().difference(since);
+    final (ink, fill) = waited.inHours < 1
+        ? (const Color(0xFF8CF0BC), const Color(0xFF1F3A30))
+        : waited.inDays < 1
+            ? (const Color(0xFFFFE680), const Color(0xFF332B14))
+            : (const Color(0xFFFFB0B0), const Color(0xFF43202A));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration:
+          BoxDecoration(color: fill, borderRadius: BorderRadius.circular(8)),
+      child: Text(shortAge(since),
+          style: TextStyle(
+              fontSize: 12, fontWeight: FontWeight.w600, color: ink)),
     );
   }
 }

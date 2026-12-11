@@ -15,7 +15,10 @@ import '../chat_screen.dart';
 
 /// Where staff take stations and answer support chats.
 class SupportDeskScreen extends StatefulWidget {
-  const SupportDeskScreen({super.key});
+  /// Told how many chats are waiting each time that is loaded.
+  final void Function(int waiting)? onWaiting;
+
+  const SupportDeskScreen({super.key, this.onWaiting});
 
   @override
   State<SupportDeskScreen> createState() => _SupportDeskScreenState();
@@ -67,7 +70,10 @@ class _SupportDeskScreenState extends State<SupportDeskScreen> {
       await Future.wait([
         _chat.fetchActiveChats(_auth.apiClient),
         _chat.fetchSupportStations(_auth.apiClient),
-        _support.summary().then((summary) => _summary = summary),
+        _support.summary().then((summary) {
+          _summary = summary;
+          widget.onWaiting?.call(summary.waitingTotal);
+        }),
       ]);
     } catch (e) {
       error = errorText(e);
@@ -183,7 +189,7 @@ class _SupportDeskScreenState extends State<SupportDeskScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
-        title: const Text('Support Desk'),
+        title: const Text('Chats'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),

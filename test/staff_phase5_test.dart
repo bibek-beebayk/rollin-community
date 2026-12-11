@@ -113,17 +113,22 @@ void main() {
       (tester) async {
     final api = await open(tester);
     expect(find.text('Sam Smith'), findsOneWidget);
-    expect(find.text('1 member'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget); // How many match.
 
-    await tap(tester, find.text('Filters'));
-    await tap(tester, find.text('Never logged in'));
+    await tap(tester, find.text('New this week'));
+    expect(api.gets.last, contains('joined=7d'));
+    await tap(tester, find.text('All'));
+    expect(api.gets.last, isNot(contains('joined=7d')));
+
+    await tap(tester, find.byTooltip('Filters'));
+    await tap(tester, find.text('Never logged in').last);
     await tap(tester, find.text('Test users only'));
     await tap(tester, find.text('Show members'));
     expect(api.gets.last, contains('login=never'));
     expect(api.gets.last, contains('status=test'));
-    expect(find.text('Filters (2)'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget); // Filters in use.
 
-    await tap(tester, find.text('Newest joined'));
+    await tap(tester, find.byTooltip('Sort'));
     await tap(tester, find.text('Name A–Z'));
     expect(api.gets.last, contains('ordering=name_asc'));
 

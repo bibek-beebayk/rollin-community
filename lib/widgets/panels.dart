@@ -54,6 +54,23 @@ class SectionTitle extends StatelessWidget {
       );
 }
 
+/// A quiet heading above a group of cards.
+class SmallTitle extends StatelessWidget {
+  final String text;
+
+  const SmallTitle(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 8),
+        child: Text(text,
+            style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Colors.white70)),
+      );
+}
+
 class ProgressBar extends StatelessWidget {
   /// 0 to 1.
   final double value;

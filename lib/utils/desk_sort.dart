@@ -7,7 +7,7 @@ import '../models/room.dart';
 enum DeskFilter {
   all('All'),
   mine('Mine'),
-  unanswered('Unanswered');
+  unanswered('Waiting');
 
   final String label;
   const DeskFilter(this.label);

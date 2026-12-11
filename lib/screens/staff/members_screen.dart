@@ -166,60 +166,87 @@ class _MembersScreenState extends State<MembersScreen> {
     if (changed == true && mounted) await _reload();
   }
 
+  /// One-tap versions of the most used filters.
+  Widget _quick(String label, String? key, String value) {
+    final selected = key == null ? _filters.isEmpty : _filters[key] == value;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        selectedColor: AppTheme.primary,
+        labelStyle: const TextStyle(color: Colors.white),
+        showCheckmark: false,
+        shape: const StadiumBorder(),
+        side: const BorderSide(color: Color(0xFF3A3952)),
+        onSelected: (_) {
+          if (key == null) {
+            _filters = {};
+          } else if (selected) {
+            _filters = {..._filters}..remove(key);
+          } else {
+            _filters = {..._filters, key: value};
+          }
+          _reload();
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final top = <Widget>[
-      TextField(
-        controller: _search,
-        onChanged: (_) {
-          _debounce?.cancel();
-          _debounce = Timer(const Duration(milliseconds: 400), _reload);
-        },
-        decoration: const InputDecoration(
-          isDense: true,
-          hintText: 'Search name, email or Hi-Rollin ID',
-          prefixIcon: Icon(Icons.search),
-        ),
-      ),
-      const SizedBox(height: 4),
       Row(
         children: [
-          TextButton.icon(
-            onPressed: _chooseFilters,
-            icon: const Icon(Icons.filter_list, size: 18),
-            label: Text(
-                _filters.isEmpty ? 'Filters' : 'Filters (${_filters.length})'),
-          ),
           Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: PopupMenuButton<String>(
-                color: AppTheme.surface,
-                onSelected: (value) {
-                  _ordering = value;
-                  _reload();
-                },
-                itemBuilder: (_) => [
-                  for (final entry in _orderings.entries)
-                    PopupMenuItem(value: entry.key, child: Text(entry.value)),
-                ],
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.sort, size: 18, color: Colors.white70),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(_orderings[_ordering]!,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13)),
-                    ),
-                    const Icon(Icons.arrow_drop_down, color: Colors.white70),
-                  ],
-                ),
+            child: TextField(
+              controller: _search,
+              onChanged: (_) {
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(milliseconds: 400), _reload);
+              },
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: 'Search members',
+                prefixIcon: Icon(Icons.search),
               ),
             ),
           ),
+          IconButton(
+            tooltip: 'Filters',
+            onPressed: _chooseFilters,
+            icon: Badge(
+              isLabelVisible: _filters.isNotEmpty,
+              label: Text('${_filters.length}'),
+              child: const Icon(Icons.filter_list),
+            ),
+          ),
+          PopupMenuButton<String>(
+            color: AppTheme.surface,
+            icon: const Icon(Icons.sort),
+            tooltip: 'Sort',
+            initialValue: _ordering,
+            onSelected: (value) {
+              _ordering = value;
+              _reload();
+            },
+            itemBuilder: (_) => [
+              for (final entry in _orderings.entries)
+                PopupMenuItem(value: entry.key, child: Text(entry.value)),
+            ],
+          ),
         ],
+      ),
+      const SizedBox(height: 4),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            _quick('All', null, ''),
+            _quick('New this week', 'joined', '7d'),
+            _quick('Never logged in', 'login', 'never'),
+          ],
+        ),
       ),
       if (_loading)
         const Padding(
@@ -236,15 +263,8 @@ class _MembersScreenState extends State<MembersScreen> {
             ],
           ),
         )
-      else ...[
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text('$_count ${_count == 1 ? 'member' : 'members'}',
-              style: const TextStyle(fontSize: 12, color: Colors.white60)),
-        ),
-        if (_items.isEmpty)
-          const Panel(child: Text('No members match.')),
-      ],
+      else if (_items.isEmpty)
+        const Panel(child: Text('No members match.')),
     ];
     final rows = _loading ? const <Member>[] : _items;
     final more = !_loading && _hasMore;
@@ -252,14 +272,19 @@ class _MembersScreenState extends State<MembersScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
-        title: const Text('Members'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
-            onPressed: _reload,
-          ),
-        ],
+        title: Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            const Text('Members'),
+            if (!_loading && _error == null) ...[
+              const SizedBox(width: 10),
+              Text('$_count',
+                  style:
+                      const TextStyle(fontSize: 14, color: Colors.white60)),
+            ],
+          ],
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: _reload,
@@ -293,62 +318,90 @@ class _MemberTile extends StatelessWidget {
 
   const _MemberTile({required this.member, required this.onTap});
 
+  /// The one thing worth knowing at a glance, with its colours.
+  (String, Color, Color) get _tag {
+    const plain = (Color(0xFFD4D3E0), Color(0xFF26263A));
+    const purple = (Color(0xFFE0CBFF), Color(0xFF3B2A5C));
+    if (!member.isActive) {
+      return ('Deactivated', const Color(0xFFFFB0B0), const Color(0xFF43202A));
+    }
+    if (member.isTestUser) {
+      return ('Test', const Color(0xFFFFE680), const Color(0xFF332B14));
+    }
+    return switch (member.userType) {
+      'agent' => ('Agent', purple.$1, purple.$2),
+      'staff' => ('Staff', purple.$1, purple.$2),
+      _ => ('Player', plain.$1, plain.$2),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final seen = member.lastLogin;
-    final details = [
-      member.userType,
-      if (!member.isActive) 'Deactivated',
-      if (member.isTestUser) 'Test',
-      seen == null ? 'never logged in' : 'seen ${shortAge(seen)}',
-    ].join(' · ');
-    return Panel(
+    final (tag, ink, fill) = _tag;
+    final login = seen == null
+        ? 'Never logged in'
+        : (shortAge(seen) == 'now'
+            ? 'Logged in just now'
+            : 'Logged in ${shortAge(seen)} ago');
+    return InkWell(
       onTap: onTap,
-      padding: const EdgeInsets.all(12),
-      borderColor:
-          member.isActive ? null : Colors.redAccent.withValues(alpha: 0.5),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: AppTheme.primary,
-            child: Text(
-              member.displayName.isEmpty
-                  ? '?'
-                  : member.displayName[0].toUpperCase(),
-              style: const TextStyle(color: Colors.white),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Color(0xFF24233A))),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 21,
+              backgroundColor: const Color(0xFF3B2A5C),
+              child: Text(
+                member.displayName.isEmpty
+                    ? '?'
+                    : member.displayName[0].toUpperCase(),
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w600),
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(member.displayName,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              const TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                    if (member.isVerified) ...[
-                      const SizedBox(width: 4),
-                      const Icon(Icons.verified,
-                          size: 15, color: Colors.lightBlueAccent),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(member.displayName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.w600)),
+                      ),
+                      if (member.isVerified) ...[
+                        const SizedBox(width: 4),
+                        const Icon(Icons.verified,
+                            size: 15, color: Colors.lightBlueAccent),
+                      ],
                     ],
-                  ],
-                ),
-                Text(member.email,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 13, color: Colors.white70)),
-                Text(details,
-                    style: const TextStyle(
-                        fontSize: 11, color: Colors.white38)),
-              ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(login,
+                      style: const TextStyle(
+                          fontSize: 13, color: Colors.white60)),
+                ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                  color: fill, borderRadius: BorderRadius.circular(8)),
+              child: Text(tag,
+                  style: TextStyle(
+                      fontSize: 11, fontWeight: FontWeight.w600, color: ink)),
+            ),
+          ],
+        ),
       ),
     );
   }

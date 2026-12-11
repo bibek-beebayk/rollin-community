@@ -94,9 +94,12 @@ void main() {
         ),
       ),
     ));
+    // Opens on the chats waiting for a reply.
+    expect(find.text('answered'), findsNothing);
+    await tester.tap(find.text('All 3'));
+    await tester.pump();
     expect(find.text('answered'), findsOneWidget);
-
-    await tester.tap(find.text('Unanswered 2'));
+    await tester.tap(find.text('Waiting 2'));
     await tester.pump();
     expect(find.text('answered'), findsNothing);
 

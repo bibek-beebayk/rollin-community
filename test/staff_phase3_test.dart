@@ -91,21 +91,42 @@ void main() {
       (tester) async {
     final api = await open(tester);
     expect(find.text('player1'), findsOneWidget);
-    expect(find.text(r'$10.00'), findsOneWidget);
-    expect(api.gets.last, contains('status=needs_action'));
+    expect(find.text(r'$10.00 waiting to be paid out'), findsOneWidget);
+    expect(api.gets.last, contains('status=pending'));
     expect(api.gets.last, contains('ordering=oldest'));
 
-    await tapVisible(tester, find.text('Completed'));
+    await tapVisible(tester, find.text('To pay 1'));
+    expect(api.gets.last, contains('status=approved'));
+    await tapVisible(tester, find.text('Done'));
     expect(api.gets.last, contains('status=completed'));
+    await tapVisible(tester, find.text('Rejected'));
+    expect(api.gets.last, contains('status=rejected'));
+
+    await tapVisible(tester, find.byTooltip('Filter and sort'));
     await tapVisible(tester, find.text('Points 1'));
     expect(api.gets.last, contains('source=points'));
-    await tapVisible(tester, find.text('Oldest first'));
+    await tapVisible(tester, find.byTooltip('Filter and sort'));
+    await tapVisible(tester, find.text('Newest first'));
     expect(api.gets.last, contains('ordering=newest'));
 
+    await tapVisible(tester, find.byTooltip('Search requests'));
     await tester.enterText(find.byType(TextField), 'sam smith');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(api.gets.last, contains('search=sam+smith'));
+  });
+
+  testWidgets('a request can be reviewed from its card', (tester) async {
+    final api = await open(tester);
+    await tapVisible(tester, find.text('Approve'));
+    expect(api.patches, isEmpty);
+    await tapVisible(tester, find.text('Approve request'));
+    expect(api.patches.single.$1, '/api/rewards/streak/redemptions/1/');
+
+    api.patches.clear();
+    await tapVisible(tester, find.text('Complete payout'));
+    await tapVisible(tester, find.text('Complete request'));
+    expect(api.patches.single.$1, '/api/points/redemptions/2/');
   });
 
   testWidgets('approving asks first and sends the note', (tester) async {

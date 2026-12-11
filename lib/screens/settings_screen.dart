@@ -1,10 +1,3 @@
-import '../services/insights_api.dart';
-import 'staff/activity_log_screen.dart';
-import 'staff/analytics_screen.dart';
-import '../services/content_api.dart';
-import 'staff/announcements_manage_screen.dart';
-import 'staff/faqs_manage_screen.dart';
-import 'staff/moderation_screen.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -18,6 +11,44 @@ import 'info/delete_account_dialog.dart';
 import 'info/document_screen.dart';
 import 'info/faq_screen.dart';
 import 'info/info_documents.dart';
+
+/// Asks, then signs out.
+void confirmLogout(BuildContext context) {
+  final navigator = Navigator.of(context);
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      backgroundColor: const Color(0xFF1E1E2E),
+      title: const Text('Log Out', style: TextStyle(color: Colors.white)),
+      content: const Text(
+        'Are you sure you want to log out?',
+        style: TextStyle(color: Colors.white70),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
+        ),
+        TextButton(
+          onPressed: () {
+            Navigator.pop(context);
+            final auth = context.read<AuthProvider>();
+            if (auth.isStaff) {
+              signOutStaff(auth, context.read<ChatProvider>());
+            } else {
+              auth.logout();
+            }
+            // Settings can be a pushed page; return to the root so the login
+            // screen is visible.
+            navigator.popUntil((route) => route.isFirst);
+          },
+          child:
+              const Text('Log Out', style: TextStyle(color: Colors.redAccent)),
+        ),
+      ],
+    ),
+  );
+}
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -403,42 +434,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
 
-  void _showLogoutConfirmation(BuildContext context) {
-    final navigator = Navigator.of(context);
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1E2E),
-        title: const Text('Log Out', style: TextStyle(color: Colors.white)),
-        content: const Text(
-          'Are you sure you want to log out?',
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              final auth = context.read<AuthProvider>();
-              if (auth.isStaff) {
-                signOutStaff(auth, context.read<ChatProvider>());
-              } else {
-                auth.logout();
-              }
-              // Settings is a pushed page for players; return to the root so
-              // the login screen is visible.
-              navigator.popUntil((route) => route.isFirst);
-            },
-            child: const Text('Log Out', style: TextStyle(color: Colors.redAccent)),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
@@ -449,9 +444,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text(
-          'Settings',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        title: Text(
+          user?.isStaff == true ? 'Account' : 'Settings',
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
       body: SafeArea(
@@ -632,12 +627,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               tileColor: AppTheme.surface,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              onTap: () => _showLogoutConfirmation(context),
+              onTap: () => confirmLogout(context),
             ),
-            if (user != null && user.isStaff) ...[
+            if (user?.isStaff != true) ...[
               const SizedBox(height: 32),
               const Text(
-                'INSIGHTS',
+                'HELP AND INFORMATION',
                 style: TextStyle(
                   color: Colors.grey,
                   fontSize: 12,
@@ -646,69 +641,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              _pageTile(
-                  Icons.bar_chart,
-                  'Analytics',
-                  () => AnalyticsScreen(
-                      insights:
-                          InsightsApi(context.read<AuthProvider>().apiClient))),
-              _pageTile(
-                  Icons.history,
-                  'Activity log',
-                  () => ActivityLogScreen(
-                      insights:
-                          InsightsApi(context.read<AuthProvider>().apiClient))),
-              const SizedBox(height: 32),
-              const Text(
-                'MANAGE CONTENT',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const SizedBox(height: 8),
-              _pageTile(
-                  Icons.shield_outlined,
-                  'Post moderation',
-                  () => ModerationScreen(
-                      content:
-                          ContentApi(context.read<AuthProvider>().apiClient),
-                      myId: user.id)),
-              _pageTile(
-                  Icons.campaign_outlined,
-                  'Announcements',
-                  () => AnnouncementsManageScreen(
-                      content:
-                          ContentApi(context.read<AuthProvider>().apiClient))),
-              _pageTile(
-                  Icons.quiz_outlined,
-                  'Manage FAQs',
-                  () => FaqsManageScreen(
-                      content:
-                          ContentApi(context.read<AuthProvider>().apiClient))),
+              _pageTile(Icons.help_outline, 'FAQ',
+                  () => FaqScreen(api: context.read<AuthProvider>().apiClient)),
+              _pageTile(Icons.groups_outlined, 'Community Guidelines',
+                  () => const DocumentScreen(document: communityGuidelines)),
+              _pageTile(Icons.privacy_tip_outlined, 'Privacy Policy',
+                  () => const DocumentScreen(document: privacyPolicy)),
+              _pageTile(Icons.description_outlined, 'Terms of Service',
+                  () => const DocumentScreen(document: termsOfService)),
+              _pageTile(Icons.info_outline, 'About', () => const AboutScreen()),
             ],
-            const SizedBox(height: 32),
-            const Text(
-              'HELP AND INFORMATION',
-              style: TextStyle(
-                color: Colors.grey,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _pageTile(Icons.help_outline, 'FAQ',
-                () => FaqScreen(api: context.read<AuthProvider>().apiClient)),
-            _pageTile(Icons.groups_outlined, 'Community Guidelines',
-                () => const DocumentScreen(document: communityGuidelines)),
-            _pageTile(Icons.privacy_tip_outlined, 'Privacy Policy',
-                () => const DocumentScreen(document: privacyPolicy)),
-            _pageTile(Icons.description_outlined, 'Terms of Service',
-                () => const DocumentScreen(document: termsOfService)),
-            _pageTile(Icons.info_outline, 'About', () => const AboutScreen()),
             if (user != null && !user.isStaff) ...[
               const SizedBox(height: 24),
               TextButton.icon(

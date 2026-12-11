@@ -69,7 +69,7 @@ class FakeApi extends ApiClient {
 }
 
 Future<void> open(WidgetTester tester, FakeApi api,
-    {VoidCallback? onOpenChats}) async {
+    {VoidCallback? onOpenChats, void Function(int)? onWaiting}) async {
   // Tall enough that the whole page is built.
   tester.view.physicalSize = const Size(1080, 5000);
   tester.view.devicePixelRatio = 2.5;
@@ -81,6 +81,8 @@ Future<void> open(WidgetTester tester, FakeApi api,
       requests: RequestsApi(api),
       support: SupportApi(api),
       onOpenChats: onOpenChats ?? () {},
+      onWaiting: onWaiting,
+      username: 'sam',
     ),
   ));
   await tester.pumpAndSettle();
@@ -100,21 +102,25 @@ void main() {
   testWidgets('shows what needs action and the community numbers',
       (tester) async {
     var openedChats = false;
-    await open(tester, FakeApi(), onOpenChats: () => openedChats = true);
+    int? waiting;
+    await open(tester, FakeApi(),
+        onOpenChats: () => openedChats = true,
+        onWaiting: (n) => waiting = n);
 
-    expect(find.text('Action needed'), findsOneWidget);
+    expect(find.text('chats waiting for a reply'), findsOneWidget);
+    expect(waiting, 3);
     expect(find.text('250'), findsOneWidget);
-    expect(find.text('+12 this week'), findsOneWidget);
+    expect(find.text('+12'), findsOneWidget);
     expect(find.text('player1'), findsOneWidget);
 
-    await tester.tap(find.text('Unanswered chats'));
+    await tester.tap(find.text('Answer chats'));
     expect(openedChats, isTrue);
   });
 
   testWidgets('a card opens the matching request list', (tester) async {
     final api = FakeApi();
     await open(tester, api);
-    await tester.tap(find.text('Ready to complete'));
+    await tester.tap(find.text('To pay'));
     await tester.pumpAndSettle();
     expect(api.gets.any((g) => g.contains('status=approved')), isTrue);
   });
@@ -135,8 +141,8 @@ void main() {
   testWidgets('activity filters and loads more', (tester) async {
     final api = FakeApi();
     await open(tester, api);
-    expect(find.text('writer4 published News'), findsOneWidget);
-    expect(find.text('writer5 published News'), findsNothing);
+    expect(find.text('writer2 published News'), findsOneWidget);
+    expect(find.text('writer3 published News'), findsNothing);
 
     await tester.tap(find.text('See more'));
     await tester.pumpAndSettle();
@@ -154,14 +160,14 @@ void main() {
         FakeApi()
           ..waiting = 0
           ..pending = 0);
-    expect(find.textContaining('All caught up'), findsOneWidget);
-    expect(find.text('Queue is clear.'), findsOneWidget);
+    expect(find.text('All caught up'), findsOneWidget);
+    expect(find.text('All chats answered'), findsOneWidget);
   });
 
   testWidgets('one failing part leaves the rest visible', (tester) async {
     await open(tester, FakeApi()..failStats = true);
     expect(find.textContaining('stats are down'), findsOneWidget);
     expect(find.text('player1'), findsOneWidget);
-    expect(find.text('Community health'), findsNothing);
+    expect(find.text('Community'), findsNothing);
   });
 }

@@ -142,87 +142,115 @@ class _StationBarState extends State<StationBar> {
         .toList();
     final unrouted = widget.summary.unroutedCount;
 
-    return Panel(
-      padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Material(
+          color: const Color(0xFF1F3A30),
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
             onTap: () => setState(() => _expanded = !_expanded),
-            child: Row(
-              children: [
-                const Icon(Icons.circle, size: 10, color: Colors.greenAccent),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'On duty · ${mine.length} '
-                    '${mine.length == 1 ? 'station' : 'stations'} · '
-                    '$waiting waiting',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.circle, size: 8, color: Colors.greenAccent),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'On duty · ${mine.length} '
+                      '${mine.length == 1 ? 'station' : 'stations'} · '
+                      '$waiting waiting',
+                      style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF8CF0BC)),
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Icon(
-                      _expanded ? Icons.expand_less : Icons.expand_more),
+                  Icon(_expanded ? Icons.expand_less : Icons.expand_more,
+                      color: const Color(0xFF8CF0BC)),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (_expanded)
+          Panel(
+            padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+            child: Column(
+              children: [
+                for (final station in widget.stations)
+                  StationRow(
+                    station: station,
+                    myId: widget.myId,
+                    busy: widget.busy,
+                    actions: widget.actions,
+                  ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: widget.busy ? null : widget.actions.endShift,
+                    icon: const Icon(Icons.logout, size: 18),
+                    label: const Text('End shift'),
+                    style:
+                        TextButton.styleFrom(foregroundColor: Colors.redAccent),
+                  ),
                 ),
               ],
             ),
           ),
-          if (_expanded) ...[
-            for (final station in widget.stations)
-              StationRow(
-                station: station,
-                myId: widget.myId,
-                busy: widget.busy,
-                actions: widget.actions,
-              ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: widget.busy ? null : widget.actions.endShift,
-                icon: const Icon(Icons.logout, size: 18),
-                label: const Text('End shift'),
-                style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-              ),
-            ),
-          ],
-          for (final station in uncovered)
-            _Alert(
-              text: '${station.name} has ${station.waitingChats} waiting '
-                  'and nobody on it.',
-              action: TextButton(
-                onPressed:
-                    widget.busy ? null : () => widget.actions.join(station),
-                child: const Text('Join'),
-              ),
-            ),
-          if (unrouted > 0)
-            _Alert(
-              text: '$unrouted ${unrouted == 1 ? 'chat has' : 'chats have'} '
-                  'no station. Joining a matching station picks them up.',
-            ),
-        ],
-      ),
+        for (final station in uncovered)
+          _Alert(
+            text: '${station.name} has ${station.waitingChats} waiting '
+                'and nobody on it.',
+            button: 'Join',
+            onPressed:
+                widget.busy ? null : () => widget.actions.join(station),
+          ),
+        if (unrouted > 0)
+          _Alert(
+            text: '$unrouted ${unrouted == 1 ? 'chat has' : 'chats have'} '
+                'no station yet',
+            // Joining a matching station picks them up.
+            button: _expanded ? null : 'Join a station',
+            onPressed: () => setState(() => _expanded = true),
+          ),
+      ],
     );
   }
 }
 
 class _Alert extends StatelessWidget {
   final String text;
-  final Widget? action;
+  final String? button;
+  final VoidCallback? onPressed;
 
-  const _Alert({required this.text, this.action});
+  const _Alert({required this.text, this.button, this.onPressed});
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 4),
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+        constraints: const BoxConstraints(minHeight: 48),
+        decoration: BoxDecoration(
+          color: const Color(0xFF332B14),
+          borderRadius: BorderRadius.circular(14),
+        ),
         child: Row(
           children: [
-            const Icon(Icons.warning_amber, size: 18, color: AppTheme.accent),
-            const SizedBox(width: 8),
-            Expanded(child: Text(text, style: const TextStyle(fontSize: 12))),
-            if (action != null) action!,
+            Expanded(
+              child: Text(text,
+                  style: const TextStyle(
+                      fontSize: 13, color: Color(0xFFFFE680))),
+            ),
+            if (button != null)
+              TextButton(
+                onPressed: onPressed,
+                style: TextButton.styleFrom(foregroundColor: AppTheme.accent),
+                child: Text(button!),
+              ),
           ],
         ),
       );
