@@ -4,8 +4,8 @@ import '../../providers/auth_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/station_heartbeat.dart';
-import '../dashboard_screen.dart';
 import '../settings_screen.dart';
+import 'support_desk_screen.dart';
 
 /// The staff side of the app. More tabs arrive with later phases of
 /// STAFF_PARITY_TODO.md.
@@ -31,7 +31,7 @@ class _StaffShellState extends State<StaffShell> {
 
   @override
   Widget build(BuildContext context) {
-    const pages = [DashboardScreen(), SettingsScreen()];
+    const pages = [SupportDeskScreen(), SettingsScreen()];
     return StationHeartbeat(
       api: context.read<AuthProvider>().apiClient,
       onResume: _refreshStations,

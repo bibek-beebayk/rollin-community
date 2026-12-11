@@ -10,6 +10,8 @@ import 'chat/shared_post_card.dart';
 import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import '../theme/app_theme.dart';
+import '../services/support_api.dart';
+import '../widgets/member_sheet.dart';
 import '../api/api_client.dart';
 
 import 'package:file_picker/file_picker.dart';
@@ -1011,6 +1013,16 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           ],
         ),
         actions: [
+          if (isStaffUser && _selectedChat?.client != null)
+            IconButton(
+              icon: const Icon(Icons.info_outline),
+              tooltip: 'Player info',
+              onPressed: () => showMemberSheet(
+                context,
+                SupportApi(context.read<AuthProvider>().apiClient),
+                _selectedChat!.client!.id,
+              ),
+            ),
           if (canSwitchConversation)
             IconButton(
               icon: Stack(

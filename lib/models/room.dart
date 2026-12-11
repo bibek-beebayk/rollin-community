@@ -30,6 +30,20 @@ class Room {
   final int? queuePosition;
   final bool staffOnline;
   final bool counterpartOnline;
+
+  // Staff support desk: the player in a chat, and who is handling it.
+  final User? client;
+  final int? handlerId;
+  final bool awaitingReply;
+  final DateTime? waitingSince;
+  final DateTime? createdAt;
+
+  // Staff support desk: set on stations only.
+  final int waitingChats;
+  final int openChats;
+  final bool isInactive;
+  final DateTime? staffSince;
+  final DateTime? staffLastSeen;
   int unreadCount;
 
   Room({
@@ -57,8 +71,27 @@ class Room {
     this.queuePosition,
     this.staffOnline = false,
     this.counterpartOnline = false,
+    this.client,
+    this.handlerId,
+    this.awaitingReply = false,
+    this.waitingSince,
+    this.createdAt,
+    this.waitingChats = 0,
+    this.openChats = 0,
+    this.isInactive = false,
+    this.staffSince,
+    this.staffLastSeen,
     this.unreadCount = 0,
   });
+
+  /// The player's name for a support chat, otherwise the room name without
+  /// its `chat_` prefix.
+  String get displayName {
+    final clientName = client?.username;
+    if (clientName != null && clientName.isNotEmpty) return clientName;
+    final bare = name.replaceFirst(RegExp(r'^chat__?'), '');
+    return bare.isEmpty ? name : bare[0].toUpperCase() + bare.substring(1);
+  }
 
   factory Room.fromJson(Map<String, dynamic> json) {
     // DEBUG: Print raw JSON to find the correct "online" field
@@ -97,9 +130,26 @@ class Room {
           json['is_staff_online'] == true || json['current_handler'] != null,
       counterpartOnline: json['counterpart'] is Map &&
           json['counterpart']['presence_status'] == 'ONLINE',
+      client: json['client'] is Map<String, dynamic>
+          ? User.fromJson(json['client'])
+          : null,
+      handlerId: json['current_handler'] is Map
+          ? json['current_handler']['id'] as int?
+          : null,
+      awaitingReply: json['awaiting_reply'] == true,
+      waitingSince: _date(json['waiting_since']),
+      createdAt: _date(json['created_at']),
+      waitingChats: json['waiting_chats'] is int ? json['waiting_chats'] : 0,
+      openChats: json['open_chats'] is int ? json['open_chats'] : 0,
+      isInactive: json['is_inactive'] == true,
+      staffSince: _date(json['staff_since']),
+      staffLastSeen: _date(json['staff_last_seen']),
       unreadCount: json['unread_count'] ?? 0,
     );
   }
+
+  static DateTime? _date(dynamic value) =>
+      value == null ? null : DateTime.tryParse(value.toString());
 
   Map<String, dynamic> toJson() {
     return {

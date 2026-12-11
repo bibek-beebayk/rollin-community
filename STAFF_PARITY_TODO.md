@@ -15,11 +15,11 @@ Sizes: (S) small, (M) medium, (L) large.
 
 ## Phase 2: Support desk
 
-- [ ] **Station bar** (M): waiting count per station, join all, end shift. APIs: `/api/support-rooms/summary/`, `join-all/`, `leave-all/`
-- [ ] **Take over an inactive station** (S). API: `/api/support-rooms/{id}/take-over/`
-- [ ] **Chat list filters** (M): All / Mine / Unanswered, search, filter by station, sort (longest waiting, newest, unread first, mine first, unclaimed first, by station).
-- [ ] **Off-duty view** (S): what is waiting when no station is held.
-- [ ] **Player info panel in chat** (M): account details and recent requests for the player. APIs: `/api/auth/staff/users/{id}/`, `/api/rewards/requests/`
+- [x] **Station bar** (M): waiting count per station, join all, end shift. APIs: `/api/support-rooms/summary/`, `join-all/`, `leave-all/`
+- [x] **Take over an inactive station** (S). API: `/api/support-rooms/{id}/take-over/`
+- [x] **Chat list filters** (M): All / Mine / Unanswered, search, filter by station, sort (longest waiting, newest, unread first, mine first, unclaimed first, by station).
+- [x] **Off-duty view** (S): what is waiting when no station is held.
+- [x] **Player info panel in chat** (M): account details and recent requests for the player. APIs: `/api/auth/staff/users/{id}/`, `/api/rewards/requests/`
 
 ## Phase 3: Redemption requests
 
