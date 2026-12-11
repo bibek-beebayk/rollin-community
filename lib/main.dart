@@ -12,7 +12,7 @@ import 'services/notification_service.dart';
 import 'services/navigation_service.dart';
 
 // Placeholder for Dashboard (we'll create this next)
-import 'screens/dashboard_screen.dart';
+import 'screens/staff/staff_shell.dart';
 import 'screens/main_screen.dart';
 import 'screens/update_screen.dart';
 import 'screens/username_setup_screen.dart';
@@ -118,7 +118,7 @@ class AuthWrapper extends StatelessWidget {
 
         if (authProvider.isAuthenticated) {
           if (authProvider.isStaff) {
-            return const DashboardScreen();
+            return const StaffShell();
           }
           final user = authProvider.user!;
           if (!user.isPlayer) {

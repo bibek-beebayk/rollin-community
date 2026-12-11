@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/app_config.dart';
 import '../providers/auth_provider.dart';
+import '../providers/chat_provider.dart';
+import '../services/staff_session.dart';
 import '../theme/app_theme.dart';
 import 'change_password_screen.dart';
 import 'info/delete_account_dialog.dart';
@@ -413,7 +415,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              context.read<AuthProvider>().logout();
+              final auth = context.read<AuthProvider>();
+              if (auth.isStaff) {
+                signOutStaff(auth, context.read<ChatProvider>());
+              } else {
+                auth.logout();
+              }
               // Settings is a pushed page for players; return to the root so
               // the login screen is visible.
               navigator.popUntil((route) => route.isFirst);

@@ -8,7 +8,6 @@ import '../models/room.dart';
 import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import '../screens/chat_screen.dart';
-import '../screens/dashboard_screen.dart';
 import '../screens/notification_pages.dart';
 import '../screens/main_screen.dart';
 import '../main.dart' show AuthWrapper;
@@ -136,6 +135,21 @@ class NotificationService {
     final roomId = roomIdFromPushData(message.data);
     final destination = pushDestination(message.data);
 
+    // Anything that isn't about a chat opens its own page on top of Home.
+    if (destination.screen != PushScreen.chat) {
+      navState.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const AuthWrapper()),
+        (route) => false,
+      );
+      final user = authProvider.user;
+      if (user == null || user.needsUsernameSetup) return;
+      final page = pageFor(destination, apiClient, user.id);
+      if (page != null) {
+        navState.push(MaterialPageRoute(builder: (_) => page));
+      }
+      return;
+    }
+
     if (authProvider.isStaff) {
       try {
         await chatProvider.fetchActiveChats(authProvider.apiClient);
@@ -159,8 +173,9 @@ class NotificationService {
         targetRoom = chatProvider.activeChats.first;
       }
 
+      // AuthWrapper stays the root so that logging out still works.
       navState.pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const DashboardScreen()),
+        MaterialPageRoute(builder: (_) => const AuthWrapper()),
         (route) => false,
       );
 
@@ -172,21 +187,6 @@ class NotificationService {
             builder: (_) => ChatScreen(room: roomToOpen),
           ),
         );
-      }
-      return;
-    }
-
-    // Anything that isn't about a chat opens its own page on top of Home.
-    if (destination.screen != PushScreen.chat) {
-      navState.pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const AuthWrapper()),
-        (route) => false,
-      );
-      final user = authProvider.user;
-      if (user == null || user.needsUsernameSetup) return;
-      final page = pageFor(destination, apiClient, user.id);
-      if (page != null) {
-        navState.push(MaterialPageRoute(builder: (_) => page));
       }
       return;
     }

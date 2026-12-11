@@ -5,9 +5,7 @@ import '../providers/chat_provider.dart';
 import '../models/room.dart';
 import '../theme/app_theme.dart';
 import '../services/notification_service.dart';
-import '../services/navigation_service.dart';
 import 'chat_screen.dart';
-import '../main.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -372,10 +370,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () => _fetchData(showLoader: true),
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () => _showLogoutConfirmation(context),
           ),
         ],
       ),
@@ -744,62 +738,5 @@ class _DashboardScreenState extends State<DashboardScreen> {
       default:
         return Colors.grey;
     }
-  }
-
-  void _showLogoutConfirmation(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1E2E), // Match app theme
-        title: const Text('Log Out', style: TextStyle(color: Colors.white)),
-        content: const Text(
-          'Are you sure you want to log out?',
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child:
-                const Text('Cancel', style: TextStyle(color: Colors.white70)),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(dialogContext); // Close dialog
-
-              final authProvider = context.read<AuthProvider>();
-              final chatProvider = context.read<ChatProvider>();
-              final currentUser = authProvider.user;
-
-              if (currentUser != null) {
-                // Determine occupied stations and leave them
-                for (var station in chatProvider.supportStations) {
-                  if (station.staff?.id == currentUser.id) {
-                    try {
-                      await chatProvider.leaveStation(
-                          authProvider.apiClient, station.id);
-                    } catch (e) {
-                      debugPrint('Error leaving station ${station.name}: $e');
-                    }
-                  }
-                }
-              }
-
-              await authProvider.logout();
-              chatProvider.disconnect();
-              chatProvider.disconnectNotifications();
-
-              final nav = NavigationService.navigatorKey.currentState;
-              if (nav == null) return;
-              nav.pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const AuthWrapper()),
-                (route) => false,
-              );
-            },
-            child: const Text('Log Out',
-                style: TextStyle(color: Colors.redAccent)),
-          ),
-        ],
-      ),
-    );
   }
 }
