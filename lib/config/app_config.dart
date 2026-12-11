@@ -6,7 +6,7 @@ class AppConfig {
   static String get baseUrl {
     switch (env) {
       case 'prod':
-        return 'https://chat-backend-production-c7cd.up.railway.app';
+        return 'https://hradmin.hrlzone.com';
       case 'staging':
         return 'https://chat-backend-staging.up.railway.app';
       case 'dev':
@@ -18,7 +18,7 @@ class AppConfig {
   static String get wsBaseUrl {
     switch (env) {
       case 'prod':
-        return 'wss://chat-backend-production-c7cd.up.railway.app';
+        return 'wss://hradmin.hrlzone.com';
       case 'staging':
         return 'wss://chat-backend-staging.up.railway.app';
       case 'dev':

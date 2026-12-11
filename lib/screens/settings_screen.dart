@@ -5,6 +5,10 @@ import '../config/app_config.dart';
 import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
 import 'change_password_screen.dart';
+import 'info/delete_account_dialog.dart';
+import 'info/document_screen.dart';
+import 'info/faq_screen.dart';
+import 'info/info_documents.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -374,6 +378,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _pageTile(IconData icon, String title, Widget Function() page) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: ListTile(
+          leading: Icon(icon, color: Colors.white),
+          title: Text(title, style: const TextStyle(color: Colors.white)),
+          trailing: const Icon(Icons.arrow_forward_ios,
+              color: Colors.white54, size: 16),
+          tileColor: AppTheme.surface,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          onTap: () => Navigator.push(
+              context, MaterialPageRoute(builder: (_) => page())),
+        ),
+      );
+
   void _showLogoutConfirmation(BuildContext context) {
     final navigator = Navigator.of(context);
     showDialog(
@@ -600,6 +620,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               onTap: () => _showLogoutConfirmation(context),
             ),
+            const SizedBox(height: 32),
+            const Text(
+              'HELP AND INFORMATION',
+              style: TextStyle(
+                color: Colors.grey,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.2,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _pageTile(Icons.help_outline, 'FAQ',
+                () => FaqScreen(api: context.read<AuthProvider>().apiClient)),
+            _pageTile(Icons.groups_outlined, 'Community Guidelines',
+                () => const DocumentScreen(document: communityGuidelines)),
+            _pageTile(Icons.privacy_tip_outlined, 'Privacy Policy',
+                () => const DocumentScreen(document: privacyPolicy)),
+            _pageTile(Icons.description_outlined, 'Terms of Service',
+                () => const DocumentScreen(document: termsOfService)),
+            _pageTile(Icons.info_outline, 'About', () => const AboutScreen()),
+            if (user != null && !user.isStaff) ...[
+              const SizedBox(height: 24),
+              TextButton.icon(
+                onPressed: () => confirmDeleteAccount(context),
+                icon: const Icon(Icons.delete_forever, color: Colors.redAccent),
+                label: const Text('Delete account',
+                    style: TextStyle(color: Colors.redAccent)),
+              ),
+            ],
           ],
         ),
       ),

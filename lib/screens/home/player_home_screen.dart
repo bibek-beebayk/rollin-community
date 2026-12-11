@@ -24,15 +24,15 @@ import '../../widgets/panels.dart';
 import '../../widgets/rank_badge.dart';
 import '../../widgets/section.dart';
 import '../../widgets/user_avatar.dart';
-import '../agent_search_screen.dart';
 import '../change_password_screen.dart';
 import '../games/game_routes.dart';
 import '../main_screen.dart' show MainTab;
-import '../post_details_screen.dart';
+import '../posts/post_screen.dart';
 import '../rewards/challenges_screen.dart';
 import '../rewards/levels_screen.dart';
 import '../rewards/rewards_screen.dart';
 import '../rewards/streak_card.dart';
+import '../social/connections_screen.dart';
 import '../verify_user_screen.dart';
 import 'intro_video_card.dart';
 
@@ -177,9 +177,10 @@ class _PlayerHomeViewState extends State<PlayerHomeView> {
                   label: const Text('Play now'),
                 ),
                 OutlinedButton.icon(
-                  onPressed: () => _open(const AgentSearchScreen()),
+                  onPressed: () => _open(
+                      ConnectionsScreen(api: _api, myId: widget.user.id)),
                   icon: const Icon(Icons.person_search),
-                  label: const Text('Find agents'),
+                  label: const Text('Find players'),
                 ),
                 if (!user.isVerified)
                   OutlinedButton.icon(
@@ -530,7 +531,8 @@ class _PlayerHomeViewState extends State<PlayerHomeView> {
         .trim();
     return Panel(
       padding: EdgeInsets.zero,
-      onTap: () => _open(PostDetailsScreen(post: post)),
+      onTap: () => _open(
+          PostScreen(api: _api, myId: widget.user.id, postId: post.id)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -26,7 +26,7 @@ class PostDetailsScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (post.video != null && post.video!.trim().isNotEmpty)
-              _DetailVideoPlayer(videoUrl: _resolveMediaUrl(post.video!))
+              DetailVideoPlayer(videoUrl: _resolveMediaUrl(post.video!))
             else if (post.image != null && post.image!.trim().isNotEmpty)
               ClipRRect(
                 borderRadius: BorderRadius.circular(14),
@@ -152,16 +152,16 @@ class PostDetailsScreen extends StatelessWidget {
   }
 }
 
-class _DetailVideoPlayer extends StatefulWidget {
+class DetailVideoPlayer extends StatefulWidget {
   final String videoUrl;
 
-  const _DetailVideoPlayer({required this.videoUrl});
+  const DetailVideoPlayer({super.key, required this.videoUrl});
 
   @override
-  State<_DetailVideoPlayer> createState() => _DetailVideoPlayerState();
+  State<DetailVideoPlayer> createState() => _DetailVideoPlayerState();
 }
 
-class _DetailVideoPlayerState extends State<_DetailVideoPlayer> {
+class _DetailVideoPlayerState extends State<DetailVideoPlayer> {
   VideoPlayerController? _controller;
   bool _ready = false;
   bool _failed = false;

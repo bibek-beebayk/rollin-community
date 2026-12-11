@@ -52,35 +52,31 @@ push notifications for chat, basic post feed and post detail, list of active eve
 
 ## Phase 5: Posts and social
 
-- [ ] **Feed tabs** (S): For You / Connections / Official.
-- [ ] **Likes** (S). API: `/api/posts/{id}/like/`
-- [ ] **Comments and replies** (M). API: `/api/posts/{id}/comments/`
-- [ ] **Create, edit, delete posts** (M): title, images, visibility (public / connections / private).
-- [ ] **My posts** (S). API: `/api/posts/my-posts/`
-- [ ] **Share a post to chats** (S). API: `/api/posts/{id}/share-to-chats/`
-- [ ] **Connections** (L): Discover / Connected / Sent, incoming requests, accept, reject, disconnect, search players and agents. API: `/api/social/connections/*`
-- [ ] **Other users' profiles** (M): relationship status, their posts, message button. API: `/api/social/profiles/{id}/`
+- [x] **Feed tabs** (S): For You / Connections / Official.
+- [x] **Likes** (S). API: `/api/posts/{id}/like/`
+- [x] **Comments and replies** (M). API: `/api/posts/{id}/comments/`
+- [x] **Create, edit, delete posts** (M): title, images, visibility (public / connections / private).
+- [x] **My posts** (S). API: `/api/posts/my-posts/`
+- [x] **Share a post to chats** (S). API: `/api/posts/{id}/share-to-chats/`
+- [x] **Connections** (L): Discover / Connected / Sent, incoming requests, accept, reject, disconnect, search players (agent search is switched off on the server). API: `/api/social/connections/*`
+- [x] **Other users' profiles** (M): relationship status, their posts, message button. API: `/api/social/profiles/{id}/`
 
 ## Phase 6: Chat
 
-- [ ] **Player-to-player messages** (S). API: `/api/rooms/direct/player/start/`
-- [ ] **Message requests** (M): list, accept, reject. API: `/api/rooms/message-requests/`
-- [ ] **Chat list sections** (M): Requests / Chats / Groups, search.
-- [ ] **Stories** (L): story row, full-screen viewer, post with caption, delete. API: `/api/stories/`
-- [ ] **Shared post cards** (S): the app currently shows the raw `POST_SHARE::{...}` text.
+- [x] **Player-to-player messages** (S). API: `/api/rooms/direct/player/start/`
+- [x] **Message requests** (M): list, accept, reject. API: `/api/rooms/message-requests/`
+- [x] **Chat list sections** (M): Requests / Chats / Groups, search.
+- [x] **Stories** (L): story row, full-screen viewer, post with caption, delete. API: `/api/stories/`
+- [x] **Shared post cards** (S): the app currently shows the raw `POST_SHARE::{...}` text.
 
 ## Phase 7: Information and account
 
-- [ ] **Announcements** (M): list with categories, detail, pinned, read state. API: `/api/announcements/*`
-- [ ] **FAQ** (S): categories and featured. API: `/api/faqs/`
-- [ ] **Community guidelines, privacy, terms, about** (S)
-- [ ] **Event detail and registration** (M): tapping an event currently does nothing. The website's event page is built around one specific giveaway, so confirm it's still wanted. API: `/api/events/*`
-- [ ] **Delete account** (S). API: `/api/auth/delete-account/`
-- [ ] **Google sign-in** (M): also needs an Android OAuth client set up in Firebase. API: `/api/auth/google-login/`
-- [ ] **Email marketing opt-in on register** (S)
-- [ ] **Appearance settings** (M): dark / light / system and accent color.
-- [ ] **Notification settings** (S): check first whether the website's toggles actually save anything.
-- [ ] **Open the right screen from every notification** (M): posts, announcements, connection requests. Only chat is handled today.
+- [x] **Announcements** (M): list with categories, detail, pinned, read state. API: `/api/announcements/*`
+- [x] **FAQ** (S): categories and featured. API: `/api/faqs/`
+- [x] **Community guidelines, privacy, terms, about** (S)
+- [x] **Delete account** (S). API: `/api/auth/delete-account/`
+- [x] **Email marketing opt-in on register** (S)
+- [x] **Open the right screen from every notification** (M): posts, announcements, connection requests. Only chat is handled today.
 
 ## Not planned
 
@@ -91,3 +87,7 @@ push notifications for chat, basic post feed and post detail, list of active eve
 ## Deferred
 
 - [ ] **Verify reward links with the website** (S): add `/.well-known/assetlinks.json` to `chat-frontend/public/` so scratch and win links tapped in a browser or message open the app. Needs the SHA-256 certificate fingerprint from Play Console → Test and release → App integrity → App signing. Package name: `com.hirollin.community`.
+- [ ] **Event detail and registration** (M): tapping an event currently does nothing. The website's event page is built around one specific giveaway, so confirm it's still wanted. API: `/api/events/*` Waiting on that decision.
+- [ ] **Google sign-in** (M): also needs an Android OAuth client set up in Firebase. API: `/api/auth/google-login/` Blocked: `google-services.json` has no OAuth client yet.
+- [ ] **Appearance settings** (M): dark / light / system and accent color. Not started: needs the colors in nearly every screen reworked.
+- [ ] **Notification settings** (S): check first whether the website's toggles actually save anything. Checked: they don't save anything, so nothing to copy until the server stores these preferences.

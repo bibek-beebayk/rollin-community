@@ -7,6 +7,8 @@ import '../providers/auth_provider.dart';
 import 'home_screen.dart';
 import 'home/player_home_screen.dart';
 import 'post_feed_screen.dart';
+import 'posts/posts_screen.dart';
+import 'chat/player_chat_tab.dart';
 import 'support_chat_tab.dart';
 import 'agent_chat_hub_tab.dart';
 import 'settings_screen.dart';
@@ -250,9 +252,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               _handleNavTap(MainTab.chat, context.read<ChatProvider>()),
         );
       case MainTab.posts:
-        return const PostFeedScreen();
+        return isPlayer ? const PostsScreen() : const PostFeedScreen();
       case MainTab.chat:
         if (!_chatTabLoaded) return const SizedBox.shrink();
+        if (isPlayer) return const PlayerChatTab();
         return useChatHub ? const AgentChatHubTab() : const SupportChatTab();
       case MainTab.profile:
         return const ProfileScreen();

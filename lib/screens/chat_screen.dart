@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../models/room.dart';
 import '../models/message.dart';
 import '../models/user.dart';
+import '../models/chat.dart';
+import 'chat/shared_post_card.dart';
 import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import '../theme/app_theme.dart';
@@ -1310,8 +1312,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                 },
                                 onCopy: () => _copyMessage(message),
                                 onPinToggle: () => _togglePinMessage(message),
-                                onEdit:
-                                    isMe ? () => _editMessage(message) : null,
+                                // A shared post has no text to edit.
+                                onEdit: isMe &&
+                                        PostShare.parse(message.content) == null
+                                    ? () => _editMessage(message)
+                                    : null,
                                 onDelete:
                                     isMe ? () => _deleteMessage(message) : null,
                               ),
@@ -1667,7 +1672,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   String _pinnedPreviewText(Message message) {
-    final content = message.content.trim();
+    final content = messagePreview(message.content.trim());
     if (content.isNotEmpty) return content;
 
     final type = message.attachment?.fileType ?? '';
@@ -2251,7 +2256,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _copyMessage(Message message) async {
-    final text = message.content.trim();
+    final text = messagePreview(message.content.trim());
     if (text.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
@@ -2589,7 +2594,9 @@ class _MessageBubble extends StatelessWidget {
           (message.replyToContent?.trim().isNotEmpty ?? false) ||
           (message.replyToSenderUsername?.trim().isNotEmpty ?? false))
         _buildReplyReference(bodyTextColor),
-      if (message.content.isNotEmpty)
+      if (!message.isDeleted && PostShare.parse(message.content) != null)
+        SharedPostCard(PostShare.parse(message.content)!)
+      else if (message.content.isNotEmpty)
         _buildMessageContentText(
           message.content,
           bodyTextColor,
@@ -2843,6 +2850,7 @@ class _MessageBubble extends StatelessWidget {
         : (message.replyToContent?.trim().isNotEmpty == true
             ? message.replyToContent!.trim()
             : _attachmentSummary(replySourceMessage?.attachment?.fileType));
+    final preview = messagePreview(content);
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 230),
@@ -2875,7 +2883,7 @@ class _MessageBubble extends StatelessWidget {
           ),
           const SizedBox(height: 1),
           Text(
-            content,
+            preview,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

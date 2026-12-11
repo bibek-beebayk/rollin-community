@@ -78,6 +78,26 @@ class ApiClient {
         return http.Response.fromStream(await _http.send(request));
       }, logBody: 'File: $filePath');
 
+  /// Sends form fields with any number of files, all under [fileField].
+  Future<dynamic> sendForm(
+    String method,
+    String endpoint, {
+    required Map<String, String> fields,
+    String fileField = 'file',
+    List<String> filePaths = const [],
+  }) =>
+      _send('$method FORM', endpoint, false, (url, headers) async {
+        final request = http.MultipartRequest(method, url);
+        headers.remove('Content-Type');
+        request.headers.addAll(headers);
+        request.fields.addAll(fields);
+        for (final path in filePaths) {
+          request.files
+              .add(await http.MultipartFile.fromPath(fileField, path));
+        }
+        return http.Response.fromStream(await _http.send(request));
+      }, logBody: 'Fields: ${fields.keys.join(', ')}; ${filePaths.length} files');
+
   Future<dynamic> post(String endpoint,
       {dynamic body, bool skipAuth = false}) {
     final encoded = body != null ? jsonEncode(body) : null;

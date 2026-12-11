@@ -174,6 +174,15 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
+  /// Permanently deletes the account on the server, then signs out. Throws,
+  /// and stays signed in, if the server refuses.
+  Future<void> deleteAccount() async {
+    await _apiClient.delete('/api/auth/delete-account/');
+    await _apiClient.clearTokens();
+    _user = null;
+    notifyListeners();
+  }
+
   /// Register a new user. Returns the email address for OTP verification.
   Future<String> register({
     required String username,
@@ -181,6 +190,7 @@ class AuthProvider with ChangeNotifier {
     required String userType,
     required String password,
     required String confirmPassword,
+    bool emailMarketingOptIn = false,
   }) async {
     final response = await _apiClient.post(
       '/api/auth/register/',
@@ -190,6 +200,7 @@ class AuthProvider with ChangeNotifier {
         'user_type': userType,
         'password': password,
         'confirm_password': confirmPassword,
+        'email_marketing_opt_in': emailMarketingOptIn,
       },
       skipAuth: true,
     );

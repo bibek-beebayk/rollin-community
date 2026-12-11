@@ -23,6 +23,7 @@ import 'rewards/challenges_screen.dart';
 import 'rewards/leaderboards_screen.dart';
 import 'rewards/levels_screen.dart';
 import 'rewards/rewards_screen.dart';
+import 'info/announcements_screen.dart';
 import 'settings_screen.dart';
 import 'username_setup_screen.dart' show validateUsername;
 
@@ -152,6 +153,8 @@ class _ProfileViewState extends State<ProfileView> {
               const SectionTitle('Stats'),
               _Stats(api: _api, generation: _generation),
               const SectionTitle('More'),
+              _link(Icons.campaign_outlined, 'Announcements',
+                  'News from the Rollin team', AnnouncementsScreen(api: _api)),
               _link(Icons.card_giftcard, 'Rewards',
                   'Points, redemption and login streak', RewardsScreen(api: _api)),
               _link(Icons.flag_outlined, 'Challenges',
@@ -161,7 +164,7 @@ class _ProfileViewState extends State<ProfileView> {
               _link(Icons.leaderboard_outlined, 'Leaderboards',
                   'Top XP, wins and activity', LeaderboardsScreen(api: _api)),
               _link(Icons.settings_outlined, 'Settings',
-                  'Email, password, log out', const SettingsScreen()),
+                  'Account, help and legal', const SettingsScreen()),
             ],
           ),
         ),

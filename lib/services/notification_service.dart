@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import '../screens/chat_screen.dart';
 import '../screens/dashboard_screen.dart';
+import '../screens/notification_pages.dart';
 import '../screens/main_screen.dart';
 import '../main.dart' show AuthWrapper;
 import '../utils/notification_link.dart';
@@ -133,6 +134,7 @@ class NotificationService {
     if (!authProvider.isAuthenticated) return;
 
     final roomId = roomIdFromPushData(message.data);
+    final destination = pushDestination(message.data);
 
     if (authProvider.isStaff) {
       try {
@@ -170,6 +172,21 @@ class NotificationService {
             builder: (_) => ChatScreen(room: roomToOpen),
           ),
         );
+      }
+      return;
+    }
+
+    // Anything that isn't about a chat opens its own page on top of Home.
+    if (destination.screen != PushScreen.chat) {
+      navState.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const AuthWrapper()),
+        (route) => false,
+      );
+      final user = authProvider.user;
+      if (user == null || user.needsUsernameSetup) return;
+      final page = pageFor(destination, apiClient, user.id);
+      if (page != null) {
+        navState.push(MaterialPageRoute(builder: (_) => page));
       }
       return;
     }

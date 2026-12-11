@@ -21,6 +21,15 @@ class Room {
   final bool userIsGroupAdmin;
   final DateTime? lastActivity;
   final int? lastMessageSenderId;
+  final String? lastMessagePreview;
+
+  /// `incoming` or `outgoing` while this is a message request.
+  final String? requestDirection;
+
+  /// Support chat only: your place in line, and whether staff are around.
+  final int? queuePosition;
+  final bool staffOnline;
+  final bool counterpartOnline;
   int unreadCount;
 
   Room({
@@ -43,6 +52,11 @@ class Room {
     this.userIsGroupAdmin = false,
     this.lastActivity,
     this.lastMessageSenderId,
+    this.lastMessagePreview,
+    this.requestDirection,
+    this.queuePosition,
+    this.staffOnline = false,
+    this.counterpartOnline = false,
     this.unreadCount = 0,
   });
 
@@ -76,6 +90,13 @@ class Room {
           ? DateTime.tryParse(json['last_activity'])
           : null,
       lastMessageSenderId: json['last_message_sender_id'],
+      lastMessagePreview: json['last_message_preview']?.toString(),
+      requestDirection: json['message_request_direction']?.toString(),
+      queuePosition: json['queue_position'] is int ? json['queue_position'] : null,
+      staffOnline:
+          json['is_staff_online'] == true || json['current_handler'] != null,
+      counterpartOnline: json['counterpart'] is Map &&
+          json['counterpart']['presence_status'] == 'ONLINE',
       unreadCount: json['unread_count'] ?? 0,
     );
   }

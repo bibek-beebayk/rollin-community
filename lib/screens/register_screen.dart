@@ -21,6 +21,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _confirmPasswordController = TextEditingController();
   String _userType = 'player'; // Default to player
   bool _isLoading = false;
+  bool _emailOptIn = false;
 
   Future<void> _handleRegister() async {
     final username = _usernameController.text.trim();
@@ -55,7 +56,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               email: email,
               userType: _userType,
               password: password,
-              confirmPassword: confirmPassword);
+              confirmPassword: confirmPassword,
+              emailMarketingOptIn: _emailOptIn);
 
       if (mounted) {
         Navigator.of(context).push(
@@ -191,7 +193,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     prefixIcon:
                         const Icon(Icons.lock_outline, color: Colors.white54),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 12),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: CheckboxListTile(
+                      value: _emailOptIn,
+                      onChanged: (value) =>
+                          setState(() => _emailOptIn = value ?? false),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Email me about offers and rewards (optional)',
+                        style: TextStyle(color: Colors.white70, fontSize: 14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
                   CustomButton(
                     text: 'Create Account',
