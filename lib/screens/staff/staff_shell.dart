@@ -3,12 +3,14 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../services/dashboard_api.dart';
+import '../../services/members_api.dart';
 import '../../services/requests_api.dart';
 import '../../services/support_api.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/station_heartbeat.dart';
 import '../settings_screen.dart';
 import 'home_screen.dart';
+import 'members_screen.dart';
 import 'requests_screen.dart';
 import 'support_desk_screen.dart';
 
@@ -56,6 +58,12 @@ class _StaffShellState extends State<StaffShell> {
       ),
       RequestsScreen(requests: requests, support: support),
       const SupportDeskScreen(),
+      MembersScreen(
+        members: MembersApi(api),
+        requests: requests,
+        support: support,
+        myId: context.read<AuthProvider>().user?.id ?? 0,
+      ),
       const SettingsScreen(),
     ];
     return StationHeartbeat(
@@ -90,6 +98,11 @@ class _StaffShellState extends State<StaffShell> {
               icon: Icon(Icons.chat_bubble_outline),
               selectedIcon: Icon(Icons.chat_bubble, color: Colors.white),
               label: 'Chats',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.group_outlined),
+              selectedIcon: Icon(Icons.group, color: Colors.white),
+              label: 'Members',
             ),
             NavigationDestination(
               icon: Icon(Icons.menu),

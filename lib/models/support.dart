@@ -67,6 +67,13 @@ class MemberDetail {
   final double lifetimePaid;
   final int pendingRequests;
   final List<MemberRequest> recentRequests;
+  final bool isTestUser;
+  final bool emailOptIn;
+  final double receivableBonus;
+  final int paidRequests;
+  final int approvedRequests;
+  final int rejectedRequests;
+  final double? hoursToApprove;
 
   const MemberDetail({
     required this.id,
@@ -83,11 +90,20 @@ class MemberDetail {
     this.lifetimePaid = 0,
     this.pendingRequests = 0,
     this.recentRequests = const [],
+    this.isTestUser = false,
+    this.emailOptIn = false,
+    this.receivableBonus = 0,
+    this.paidRequests = 0,
+    this.approvedRequests = 0,
+    this.rejectedRequests = 0,
+    this.hoursToApprove,
   });
 
   factory MemberDetail.fromJson(Map<String, dynamic> json) {
     final streak = asMap(json['streak']);
     final rewards = asMap(json['rewards']);
+    final counts = asMap(rewards['counts']);
+    final hours = rewards['avg_hours_to_approve'];
     final hiRollin = asString(json['hi_rollin_username']);
     return MemberDetail(
       id: asInt(json['id']),
@@ -102,7 +118,14 @@ class MemberDetail {
       currentStreak: asInt(streak['current_streak']),
       streakTarget: asInt(streak['target_days']),
       lifetimePaid: asDouble(rewards['lifetime_paid']),
-      pendingRequests: asInt(asMap(rewards['counts'])['pending']),
+      pendingRequests: asInt(counts['pending']),
+      isTestUser: asBool(json['is_test_user']),
+      emailOptIn: asBool(json['email_marketing_opt_in']),
+      receivableBonus: asDouble(streak['receivable_bonus']),
+      paidRequests: asInt(counts['paid']),
+      approvedRequests: asInt(counts['approved']),
+      rejectedRequests: asInt(counts['rejected']),
+      hoursToApprove: hours == null ? null : asDouble(hours),
       recentRequests: asList(json['recent_requests'], MemberRequest.fromJson),
     );
   }

@@ -35,9 +35,9 @@ Sizes: (S) small, (M) medium, (L) large.
 
 ## Phase 5: Members
 
-- [ ] **Member list** (M): search, filters (type, active, verified, logged in, joined, test) and sorting. API: `/api/auth/users/`
-- [ ] **Member page** (L): account, login streak, rewards summary, requests, internal notes, staff action history. API: `/api/auth/staff/users/{id}/` (`requests/`, `notes/`)
-- [ ] **Deactivate, reactivate, mark as test user** (S). APIs: `deactivate/`, `reactivate/`, `test-user/`
+- [x] **Member list** (M): search, filters (type, active, verified, logged in, joined, test) and sorting. API: `/api/auth/users/`
+- [x] **Member page** (L): account, login streak, rewards summary, requests, internal notes, staff action history. API: `/api/auth/staff/users/{id}/` (`requests/`, `notes/`)
+- [x] **Deactivate, reactivate, mark as test user** (S). APIs: `deactivate/`, `reactivate/`, `test-user/`
 
 ## Phase 6: Content
 
