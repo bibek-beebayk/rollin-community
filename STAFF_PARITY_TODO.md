@@ -47,9 +47,9 @@ Sizes: (S) small, (M) medium, (L) large.
 
 ## Phase 7: Insights
 
-- [ ] **Analytics** (M): visits, registrations, logins and recent events, by period and user type. API: `/api/analytics/dashboard/`
-- [ ] **Business analytics** (M): payouts per day, signup to first redemption, requests by source, rejection reasons. API: `/api/analytics/business/`
-- [ ] **Staff activity log** (M): filter by action, staff member and date. API: `/api/staff/activity-log/`
+- [x] **Analytics** (M): visits, registrations, logins and recent events, by period and user type. API: `/api/analytics/dashboard/`
+- [x] **Business analytics** (M): payouts per day, signup to first redemption, requests by source, rejection reasons. API: `/api/analytics/business/`
+- [x] **Staff activity log** (M): filter by action, staff member and date. API: `/api/staff/activity-log/`
 
 ## Not planned
 

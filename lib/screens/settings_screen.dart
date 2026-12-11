@@ -1,3 +1,6 @@
+import '../services/insights_api.dart';
+import 'staff/activity_log_screen.dart';
+import 'staff/analytics_screen.dart';
 import '../services/content_api.dart';
 import 'staff/announcements_manage_screen.dart';
 import 'staff/faqs_manage_screen.dart';
@@ -632,6 +635,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: () => _showLogoutConfirmation(context),
             ),
             if (user != null && user.isStaff) ...[
+              const SizedBox(height: 32),
+              const Text(
+                'INSIGHTS',
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _pageTile(
+                  Icons.bar_chart,
+                  'Analytics',
+                  () => AnalyticsScreen(
+                      insights:
+                          InsightsApi(context.read<AuthProvider>().apiClient))),
+              _pageTile(
+                  Icons.history,
+                  'Activity log',
+                  () => ActivityLogScreen(
+                      insights:
+                          InsightsApi(context.read<AuthProvider>().apiClient))),
               const SizedBox(height: 32),
               const Text(
                 'MANAGE CONTENT',

@@ -76,6 +76,13 @@ class StaffNote {
       );
 }
 
+/// Some actions arrive as codes such as `station_joined`.
+String _readable(String action) {
+  if (!action.contains('_')) return action;
+  final words = action.replaceAll('_', ' ');
+  return '${words[0].toUpperCase()}${words.substring(1)}';
+}
+
 /// One line of the staff action history.
 class AuditEntry {
   final String actor;
@@ -94,7 +101,8 @@ class AuditEntry {
 
   factory AuditEntry.fromJson(Map<String, dynamic> json) => AuditEntry(
         actor: asString(json['actor_username'], 'System'),
-        action: asString(json['action_label'], asString(json['action'])),
+        action:
+            _readable(asString(json['action_label'], asString(json['action']))),
         target: asString(json['target_label']),
         detail: asString(json['detail']),
         createdAt: asDate(json['created_at']),
