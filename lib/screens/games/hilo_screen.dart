@@ -1,20 +1,18 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../api/api_client.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/player_theme.dart';
 import '../../utils/format.dart';
 import '../../utils/game_sounds.dart';
 import '../../utils/json_parse.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/player_ui.dart';
 import '../../models/games.dart' show formatMultiplier;
 import 'game_widgets.dart';
-
-const _suits = {'hearts': '♥', 'diamonds': '♦', 'clubs': '♣', 'spades': '♠'};
-
-String cardText(dynamic card) {
-  final map = asMap(card);
-  return '${asString(map['rank'])}${_suits[map['suit']] ?? ''}';
-}
+import 'hilo_table.dart';
+import 'slots_machine.dart' show CoinBurst;
 
 class HiLoScreen extends StatefulWidget {
   final ApiClient api;
@@ -25,7 +23,8 @@ class HiLoScreen extends StatefulWidget {
   State<HiLoScreen> createState() => _HiLoScreenState();
 }
 
-class _HiLoScreenState extends State<HiLoScreen> with GameBalance {
+class _HiLoScreenState extends State<HiLoScreen>
+    with GameBalance, TickerProviderStateMixin {
   @override
   ApiClient get api => widget.api;
 
@@ -37,6 +36,27 @@ class _HiLoScreenState extends State<HiLoScreen> with GameBalance {
   Map<String, dynamic>? _card;
   String? _message;
   Color _messageColor = Colors.white;
+
+  /// Cards already played this round, with how each call went.
+  final List<({Map<String, dynamic> card, String? outcome})> _trail = [];
+
+  /// How the card on show was called, which decides its glow and effects.
+  String? _outcome;
+
+  /// The call waiting for its card.
+  String? _calling;
+
+  /// 0 shows the card's face, 1 its back.
+  late final _flip = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 170));
+
+  /// The card stirring while the server draws.
+  late final _wait = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 320));
+
+  /// The burst, shake or coins after a result.
+  late final _effect = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1300));
   List<Map<String, dynamic>> _history = [];
   bool _busy = false;
 
@@ -52,6 +72,9 @@ class _HiLoScreenState extends State<HiLoScreen> with GameBalance {
   @override
   void dispose() {
     _amount.dispose();
+    _flip.dispose();
+    _wait.dispose();
+    _effect.dispose();
     super.dispose();
   }
 
@@ -97,6 +120,10 @@ class _HiLoScreenState extends State<HiLoScreen> with GameBalance {
       await action();
     } catch (e) {
       showError(e);
+      // Turn the card back over.
+      _wait.reset();
+      _flip.reverse();
+      if (mounted) setState(() => _message = null);
       try {
         await _resume();
         await loadBalance();
@@ -104,7 +131,30 @@ class _HiLoScreenState extends State<HiLoScreen> with GameBalance {
         // The original error is already shown.
       }
     }
-    if (mounted) setState(() => _busy = false);
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _calling = null;
+      });
+    }
+  }
+
+  /// Turns the card face down at once, so a tap is answered before the server
+  /// is. The returned function waits for both, then turns up [next]'s card.
+  Future<void> Function(Map<String, dynamic>) _turnDown() {
+    GameSounds.play(GameSound.flip);
+    _effect.reset();
+    final down = _flip.forward().then((_) {
+      if (_flip.value == 1) _wait.repeat(reverse: true);
+    });
+    return (next) async {
+      await down;
+      if (!mounted) return;
+      _wait.reset();
+      setState(() => _card = next);
+      GameSounds.play(GameSound.flip);
+      await _flip.reverse();
+    };
   }
 
   Future<void> _deal() async {
@@ -123,15 +173,23 @@ class _HiLoScreenState extends State<HiLoScreen> with GameBalance {
     }
     FocusScope.of(context).unfocus();
     await _act(() async {
+      HapticFeedback.mediumImpact();
+      setState(() {
+        _trail.clear();
+        _outcome = null;
+        _message = 'Dealing…';
+        _messageColor = PlayerColors.muted;
+      });
+      final turnUp = _turnDown();
       final round = await postData('/api/hilo/play/', {
         'wager_amount': amount,
         'client_request_id': newRequestId('hilo'),
       });
-      GameSounds.play(GameSound.start);
+      if (!mounted) return;
+      await turnUp(asMap(round['current_card']));
       if (!mounted) return;
       setState(() {
         _round = round;
-        _card = asMap(round['current_card']);
         _message = 'Higher or lower?';
         _messageColor = Colors.white;
       });
@@ -141,7 +199,16 @@ class _HiLoScreenState extends State<HiLoScreen> with GameBalance {
   }
 
   Future<void> _predict(String direction) => _act(() async {
-        HapticFeedback.selectionClick();
+        HapticFeedback.mediumImpact();
+        final from = _card;
+        final fromOutcome = _outcome;
+        setState(() {
+          _calling = direction;
+          _outcome = null;
+          _message = direction == 'higher' ? 'Higher…?' : 'Lower…?';
+          _messageColor = PlayerColors.muted;
+        });
+        final turnUp = _turnDown();
         final result = await postData('/api/hilo/predict/', {
           'prediction': direction,
           'step_index': asInt(_round?['steps_taken']),
@@ -149,22 +216,31 @@ class _HiLoScreenState extends State<HiLoScreen> with GameBalance {
         if (!mounted) return;
         final step = asMap(result['step']);
         final round = asMap(result['round']);
-        final outcome = step['outcome'];
-        setState(() => _card = asMap(step['to_card']));
+        final outcome = step['outcome']?.toString();
+        if (from != null) _trail.add((card: from, outcome: fromOutcome));
+        await turnUp(asMap(step['to_card']));
+        if (!mounted) return;
+        setState(() => _outcome = outcome);
         if (round['status'] != 'active') {
           _finish(round);
           return;
         }
+        _effect.forward(from: 0);
         GameSounds.play(outcome == 'win' ? GameSound.win : GameSound.stop);
+        HapticFeedback.lightImpact();
         setState(() {
           _round = round;
           _message = outcome == 'win' ? 'Correct!' : 'Same rank - push';
-          _messageColor =
-              outcome == 'win' ? Colors.greenAccent : AppTheme.accent;
+          _messageColor = outcome == 'win' ? winColor : PlayerColors.gold;
         });
       });
 
   Future<void> _cashOut() => _act(() async {
+        HapticFeedback.mediumImpact();
+        setState(() {
+          _message = 'Cashing out…';
+          _messageColor = PlayerColors.gold;
+        });
         final round = await postData('/api/hilo/cashout/', {});
         if (mounted) _finish(round);
       });
@@ -172,73 +248,166 @@ class _HiLoScreenState extends State<HiLoScreen> with GameBalance {
   void _finish(Map<String, dynamic> round) {
     final won = round['status'] == 'cashed_out';
     GameSounds.play(won ? GameSound.bigWin : GameSound.lose);
-    HapticFeedback.mediumImpact();
+    won ? HapticFeedback.heavyImpact() : HapticFeedback.vibrate();
+    _effect.forward(from: 0);
     setState(() {
       _round = null;
+      _outcome = won ? 'cashout' : 'loss';
       _message = !won
           ? 'Wrong - round lost'
           : '${asBool(round['capped']) ? 'Max multiplier! Paid out' : 'Cashed out'} ${formatPoints(asDouble(round['payout_amount']))} RP';
-      _messageColor = won ? Colors.greenAccent : Colors.redAccent;
+      _messageColor = won ? winColor : loseColor;
     });
     applyBalance(round['balance_after']);
     _loadHistory();
   }
 
-  Widget _cardFace() {
-    final card = _card;
-    final red = card?['suit'] == 'hearts' || card?['suit'] == 'diamonds';
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
-      transitionBuilder: (child, animation) =>
-          ScaleTransition(scale: animation, child: child),
-      child: Container(
-        key: ValueKey('${card?['rank']}-${card?['suit']}'),
-        width: 130,
-        height: 180,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: card == null ? AppTheme.primary : Colors.white,
-          borderRadius: BorderRadius.circular(14),
+  /// The multiplier, the card between deck and table, and what's happened.
+  Widget _table() {
+    final round = _round;
+    final glow = switch (_outcome) {
+      'win' || 'cashout' => winColor,
+      'push' => PlayerColors.gold,
+      'loss' => loseColor,
+      _ => null,
+    };
+    final streak = asInt(round?['streak']);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const RadialGradient(
+          radius: 0.95,
+          colors: [Color(0xFF4C1D95), Color(0xFF180C36)],
         ),
-        child: Text(
-          card == null ? '?' : cardText(card),
-          style: TextStyle(
-            fontSize: 46,
-            fontWeight: FontWeight.bold,
-            color: card == null
-                ? Colors.white
-                : red
-                    ? Colors.red.shade700
-                    : Colors.black,
+        border: Border.all(
+            color: glow ?? PlayerColors.border, width: glow == null ? 1 : 2),
+      ),
+      child: Column(
+        children: [
+          if (round == null)
+            SizedBox(
+              height: 62,
+              child: Center(
+                child: Text('Deal a card to start',
+                    style: displayStyle(context, 18, color: Colors.white)),
+              ),
+            )
+          else
+            SizedBox(
+              height: 62,
+              child: Column(
+                children: [
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 350),
+                    // Drop the old figure at once, so the two don't overlap.
+                    layoutBuilder: (current, _) => current!,
+                    transitionBuilder: (child, animation) => ScaleTransition(
+                        scale: Tween(begin: 1.6, end: 1.0).animate(animation),
+                        child:
+                            FadeTransition(opacity: animation, child: child)),
+                    child: Text(
+                      formatMultiplier(asDouble(round['multiplier'], 1)),
+                      key: ValueKey(round['multiplier']),
+                      style: displayStyle(context, 34,
+                          color: PlayerColors.gold),
+                    ),
+                  ),
+                  Text(
+                      streak == 0
+                          ? 'No streak yet'
+                          : '${'🔥' * math.min(streak, 5)} $streak in a row',
+                      style: const TextStyle(
+                          fontSize: 12, color: PlayerColors.muted)),
+                ],
+              ),
+            ),
+          // Full width, so the deck sits beside the card.
+          SizedBox(
+            width: double.infinity,
+            height: 226,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_flip, _wait, _effect]),
+              builder: (context, _) {
+                final stir = _wait.isAnimating ? _wait.value - 0.5 : 0.0;
+                final t = _effect.value;
+                // A wrong call rattles the card.
+                final shake = _outcome == 'loss' && _effect.isAnimating
+                    ? math.sin(t * 55) * 12 * math.max(0, 1 - t * 2)
+                    : 0.0;
+                final pop = glow != null && _outcome != 'loss' && t < 0.3
+                    ? math.sin(t / 0.3 * math.pi) * 0.08
+                    : 0.0;
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (glow != null && _outcome != 'loss')
+                      Positioned.fill(
+                          child: CustomPaint(painter: CardBurst(t, glow))),
+                    const Positioned(left: 6, child: _Deck()),
+                    Transform.translate(
+                      offset: Offset(shake, stir * 6),
+                      child: Transform.rotate(
+                        angle: stir * 0.07,
+                        child: Transform.scale(
+                          scale: 1 + pop,
+                          child: FlipCard(
+                              card: _card, flip: _flip.value, glow: glow),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
-        ),
+          SizedBox(
+            height: 30,
+            child: Center(
+              child: Text(_message ?? '',
+                  textAlign: TextAlign.center,
+                  style: displayStyle(context, 19, color: _messageColor)),
+            ),
+          ),
+          SizedBox(
+            height: 54,
+            child: Center(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                // Starts at the newest card when there are too many to fit.
+                reverse: true,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final played in _trail)
+                      TrailCard(played.card, outcome: played.outcome),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _predictButton(String direction, String label, IconData icon) {
+  Widget _callButton(
+      String direction, String label, IconData icon, Color color) {
     final odds = asMap(asMap(_round?['odds'])[direction]);
     final available = asBool(odds['available']);
     final next =
         asDouble(_round?['multiplier'], 1) * asDouble(odds['multiplier']);
     return Expanded(
-      child: FilledButton(
+      child: CallButton(
+        label: label,
+        icon: icon,
+        color: color,
+        chance: available ? asDouble(odds['probability']) : null,
+        pays: available ? formatMultiplier(next) : null,
+        chosen: _calling == direction,
         onPressed: !_busy && available ? () => _predict(direction) : null,
-        style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 10)),
-        child: Column(
-          children: [
-            Icon(icon),
-            Text(label,
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-            Text(
-              available
-                  ? '${(asDouble(odds['probability']) * 100).toStringAsFixed(1)}% · ${formatMultiplier(next)}'
-                  : 'Not possible',
-              style: const TextStyle(fontSize: 12),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -251,75 +420,76 @@ class _HiLoScreenState extends State<HiLoScreen> with GameBalance {
         asInt(a)
     ];
     final canCashOut = asBool(round?['can_cash_out']);
-    return GameScaffold(
-      title: 'Rollin Hi-Lo',
-      balance: balance,
-      rules: const [
-        'Pick your play amount. One card is dealt face up.',
-        'Call whether the next card is higher or lower. Ace is high and suits never matter.',
-        'Every correct call raises your multiplier.',
-        'Draw the same rank and you keep your multiplier and pick again.',
-        'Cash out whenever you like. A wrong call ends the round and that play is lost.',
-        'Reaching the maximum multiplier cashes out automatically.',
-        'Each card is generated on the server when you make your call.',
-      ],
+    return Stack(
       children: [
-        Panel(
-          child: Column(
-            children: [
-              Text(
-                round == null
-                    ? 'Deal a card to start'
-                    : '${formatMultiplier(asDouble(round['multiplier'], 1))} · streak ${asInt(round['streak'])}',
-                style: const TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.bold),
+        GameScaffold(
+          title: 'Rollin Hi-Lo',
+          balance: balance,
+          rules: const [
+            'Pick your play amount. One card is dealt face up.',
+            'Call whether the next card is higher or lower. Ace is high and suits never matter.',
+            'Every correct call raises your multiplier.',
+            'Draw the same rank and you keep your multiplier and pick again.',
+            'Cash out whenever you like. A wrong call ends the round and that play is lost.',
+            'Reaching the maximum multiplier cashes out automatically.',
+            'Each card is generated on the server when you make your call.',
+          ],
+          children: [
+            _table(),
+            ErrorBanner(error),
+            if (_config == null && error != null)
+              TextButton(onPressed: _load, child: const Text('Retry')),
+            if (round != null) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _callButton('lower', 'Lower', Icons.arrow_downward,
+                      const Color(0xFF60A5FA)),
+                  const SizedBox(width: 12),
+                  _callButton('higher', 'Higher', Icons.arrow_upward,
+                      const Color(0xFFFF8A4C)),
+                ],
               ),
-              const SizedBox(height: 12),
-              _cardFace(),
-              const SizedBox(height: 12),
-              Text(_message ?? '',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      color: _messageColor, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              PlayButton(
+                label: canCashOut
+                    ? 'Cash out ${formatPoints(asDouble(round['potential_payout']))} RP'
+                    : 'Cash out (win one first)',
+                color: Colors.green.shade600,
+                onPressed: canCashOut && !_busy ? _cashOut : null,
+              ),
+            ] else ...[
+              AmountInput(
+                controller: _amount,
+                quickAmounts: quick,
+                enabled: !_busy,
+                onChanged: () => setState(() => error = null),
+              ),
+              const SizedBox(height: 10),
+              GoldButton(
+                _busy ? 'Dealing…' : 'Deal',
+                large: true,
+                onPressed: _config != null && !_busy ? _deal : null,
+              ),
             ],
-          ),
+            if (_history.isNotEmpty) ...[
+              const SectionTitle('Recent rounds'),
+              for (final item in _history.take(10)) _historyRow(item),
+            ],
+          ],
         ),
-        ErrorBanner(error),
-        if (_config == null && error != null)
-          TextButton(onPressed: _load, child: const Text('Retry')),
-        if (round != null) ...[
-          Row(
-            children: [
-              _predictButton('lower', 'Lower', Icons.arrow_downward),
-              const SizedBox(width: 12),
-              _predictButton('higher', 'Higher', Icons.arrow_upward),
-            ],
+        if (_outcome == 'cashout')
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _effect,
+                builder: (context, _) => CustomPaint(
+                  painter:
+                      CoinBurst(age: _effect.value * CoinBurst.seconds, count: 60),
+                ),
+              ),
+            ),
           ),
-          const SizedBox(height: 10),
-          PlayButton(
-            label: canCashOut
-                ? 'Cash out ${formatPoints(asDouble(round['potential_payout']))} RP'
-                : 'Cash out (win one first)',
-            color: Colors.green.shade700,
-            onPressed: canCashOut && !_busy ? _cashOut : null,
-          ),
-        ] else ...[
-          AmountInput(
-            controller: _amount,
-            quickAmounts: quick,
-            enabled: !_busy,
-            onChanged: () => setState(() => error = null),
-          ),
-          const SizedBox(height: 10),
-          PlayButton(
-            label: _busy ? 'Dealing…' : 'Deal',
-            onPressed: _config != null && !_busy ? _deal : null,
-          ),
-        ],
-        if (_history.isNotEmpty) ...[
-          const SectionTitle('Recent rounds'),
-          for (final item in _history.take(10)) _historyRow(item),
-        ],
       ],
     );
   }
@@ -349,4 +519,27 @@ class _HiLoScreenState extends State<HiLoScreen> with GameBalance {
       ),
     );
   }
+}
+
+/// The pile the cards come from.
+class _Deck extends StatelessWidget {
+  const _Deck();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 62,
+        height: 90,
+        child: Stack(
+          children: [
+            for (var i = 0; i < 3; i++)
+              Positioned(
+                left: i * 3,
+                top: 6 - i * 3,
+                width: 56,
+                height: 80,
+                child: const CardBack(scale: 0.45),
+              ),
+          ],
+        ),
+      );
 }
