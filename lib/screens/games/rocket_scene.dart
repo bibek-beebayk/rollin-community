@@ -211,9 +211,7 @@ class RocketScene extends CustomPainter {
   void _clouds(Canvas canvas, Size size, double travel) {
     final fade = (1 - _altitude * 2.2).clamp(0.0, 1.0).toDouble();
     if (fade <= 0) return;
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.13 * fade)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
+    final paint = Paint()..color = Colors.white.withValues(alpha: 0.1 * fade);
     for (var i = 0; i < 6; i++) {
       final span = size.height + 80;
       final y = (_noise(i + 300) * span + travel * 22) % span - 40;
@@ -296,16 +294,19 @@ class RocketScene extends CustomPainter {
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..color = color.withValues(alpha: 0.35)
-      ..strokeWidth = 10
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
+      ..color = color.withValues(alpha: 0.12)
+      ..strokeWidth = 13;
     canvas.drawPath(line, stroke);
     canvas.drawPath(
         line,
         stroke
+          ..color = color.withValues(alpha: 0.28)
+          ..strokeWidth = 7);
+    canvas.drawPath(
+        line,
+        stroke
           ..color = color
-          ..strokeWidth = 3
-          ..maskFilter = null);
+          ..strokeWidth = 3);
   }
 
   void _exhaust(Canvas canvas, Offset rocket) {
@@ -338,6 +339,16 @@ class RocketScene extends CustomPainter {
     }
   }
 
+  /// A soft round light. Much cheaper than a blur.
+  void _glow(Canvas canvas, Offset at, double radius, Color color) {
+    canvas.drawCircle(
+        at,
+        radius,
+        Paint()
+          ..shader = RadialGradient(colors: [color, color.withValues(alpha: 0)])
+              .createShader(Rect.fromCircle(center: at, radius: radius)));
+  }
+
   /// A rocket drawn nose-up, tilted clockwise by [tilt] radians.
   void _rocket(Canvas canvas, Offset at,
       {required double tilt, required double thrust}) {
@@ -359,12 +370,8 @@ class RocketScene extends CustomPainter {
         );
       }
 
-      canvas.drawCircle(
-          const Offset(0, 30),
-          14 + thrust * 8,
-          Paint()
-            ..color = const Color(0x66FF8A3D)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
+      _glow(canvas, const Offset(0, 30), 26 + thrust * 12,
+          const Color(0x88FF8A3D));
       flame(10, length, const Color(0xFFFF7A2F));
       flame(6, length * 0.68, const Color(0xFFFFD34D));
       flame(3, length * 0.4, Colors.white);
@@ -421,12 +428,8 @@ class RocketScene extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 8 * (1 - t) + 1
           ..color = const Color(0xFFFF9A4D).withValues(alpha: 1 - t));
-    canvas.drawCircle(
-        at,
-        26 + burst * 40,
-        Paint()
-          ..color = const Color(0xFFFF5B2E).withValues(alpha: (1 - t) * 0.8)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16));
+    _glow(canvas, at, 42 + burst * 56,
+        const Color(0xFFFF5B2E).withValues(alpha: 1 - t));
     const colors = [
       Color(0xFFFFD34D),
       Color(0xFFFF7A2F),

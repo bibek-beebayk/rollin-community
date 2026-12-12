@@ -34,7 +34,8 @@ class _RocketScreenState extends State<RocketScreen>
   @override
   ApiClient get api => widget.api;
 
-  static const _pollEvery = Duration(milliseconds: 500);
+  // Counted from the previous answer, so requests never pile up.
+  static const _pollEvery = Duration(milliseconds: 300);
 
   final _amount = TextEditingController(text: '10');
   final _target = TextEditingController(text: '2.00');
@@ -47,9 +48,20 @@ class _RocketScreenState extends State<RocketScreen>
   bool _auto = false;
   bool _busy = false;
 
-  /// Time since [_round] was last received from the server.
-  final _sinceSync = Stopwatch();
+  /// Flight time is read off this clock as `_clock - _launchAt`. Each answer
+  /// from the server is another estimate of when lift-off was; the one with
+  /// the shortest round trip is the most accurate.
+  final _clock = Stopwatch()..start();
+  double _launchAt = 0;
+  double _launchTarget = 0;
+  double _bestTrip = double.infinity;
   Timer? _poll;
+
+  /// The flight time when Cash out was pressed, while waiting for the server.
+  double? _pressedAt;
+
+  /// Ticks once per animation frame, to redraw just the moving parts.
+  final _frame = ValueNotifier(0);
 
   /// Redraws every frame while something is moving.
   late final Ticker _ticker = createTicker(_onFrame);
@@ -87,6 +99,7 @@ class _RocketScreenState extends State<RocketScreen>
     WidgetsBinding.instance.removeObserver(this);
     _stopFlight();
     _ticker.dispose();
+    _frame.dispose();
     _amount.dispose();
     _target.dispose();
     super.dispose();
@@ -106,9 +119,12 @@ class _RocketScreenState extends State<RocketScreen>
 
   /// Picks up a round already running, here or on the website.
   Future<void> _resume() async {
+    final sentAt = _now;
     final current = asMap(await getData('/api/rocket/current/'));
-    if (mounted && current['status'] == 'active') _fly(current);
+    if (mounted && current['status'] == 'active') _fly(current, sentAt);
   }
+
+  double get _now => _clock.elapsedMicroseconds / 1e6;
 
   Future<void> _loadHistory() async {
     try {
@@ -131,15 +147,18 @@ class _RocketScreenState extends State<RocketScreen>
   }
 
   void _onFrame(Duration elapsed) {
-    _time += (elapsed - _lastFrame).inMicroseconds / 1e6;
+    final dt = (elapsed - _lastFrame).inMicroseconds / 1e6;
+    _time += dt;
     _lastFrame = elapsed;
+    // Ease towards a better estimate instead of jumping to it.
+    _launchAt += (_launchTarget - _launchAt).clamp(-0.25 * dt, 0.25 * dt);
     if (_round == null) {
       // Let the crash or cash-out play out, then rest.
       if (_time - _endedAt >= rocketEffectSeconds) _ticker.stop();
     } else {
       _announce();
     }
-    setState(() {});
+    _frame.value++;
   }
 
   /// Sound and vibration for the countdown, lift-off and milestones.
@@ -171,18 +190,30 @@ class _RocketScreenState extends State<RocketScreen>
     }
   }
 
-  void _sync(Map<String, dynamic> round) {
+  /// Takes in an answer to a request sent at [sentAt].
+  void _sync(Map<String, dynamic> round, double sentAt, {bool first = false}) {
     _round = round;
-    _sinceSync
-      ..reset()
-      ..start();
+    final now = _now;
+    final trip = now - sentAt;
+    if (!first && trip >= _bestTrip) return;
+    _bestTrip = trip;
+    final remaining = round['seconds_remaining'];
+    // The server worked this out about halfway through the round trip.
+    _launchTarget = (sentAt + now) / 2 +
+        (remaining != null
+            ? asDouble(remaining)
+            : -asDouble(round['elapsed_seconds']));
+    if (first || (_launchTarget - _launchAt).abs() > 1) {
+      _launchAt = _launchTarget;
+    }
   }
 
-  void _fly(Map<String, dynamic> round) {
+  void _fly(Map<String, dynamic> round, double sentAt) {
     _stopFlight();
     setState(() {
       _result = null;
-      _sync(round);
+      _pressedAt = null;
+      _sync(round, sentAt, first: true);
     });
     // Rejoining a flight shouldn't replay what already happened.
     _milestone = null;
@@ -197,7 +228,6 @@ class _RocketScreenState extends State<RocketScreen>
   void _stopFlight() {
     _poll?.cancel();
     _poll = null;
-    _sinceSync.stop();
     GameSounds.stopEngine();
   }
 
@@ -207,9 +237,11 @@ class _RocketScreenState extends State<RocketScreen>
       final id = _round?['round_id'];
       if (id == null) return;
       try {
+        final sentAt = _now;
         final latest = asMap(await getData('/api/rocket/current/'));
-        // The round may have ended while this request was out.
-        if (!mounted || _round?['round_id'] != id) return;
+        // The round may have ended while this request was out, and once Cash
+        // out is pressed its answer is the one that counts.
+        if (!mounted || _round?['round_id'] != id || _pressedAt != null) return;
         if (latest['round_id'] != id) {
           _stopFlight();
           setState(() => _round = null);
@@ -221,7 +253,7 @@ class _RocketScreenState extends State<RocketScreen>
           _resolve(latest);
           return;
         }
-        _sync(latest);
+        _sync(latest, sentAt);
         GameSounds.revEngine(
             1 + math.min(1.0, math.log(_liveMultiplier) / math.log(20)));
       } catch (e) {
@@ -234,15 +266,8 @@ class _RocketScreenState extends State<RocketScreen>
 
   /// Seconds since lift-off.
   double get _flightSeconds {
-    final round = _round;
-    if (round == null) return _endSeconds;
-    final since = _sinceSync.elapsedMilliseconds / 1000;
-    final remaining = round['seconds_remaining'];
-    return math.max(
-        0,
-        remaining != null
-            ? since - asDouble(remaining)
-            : asDouble(round['elapsed_seconds']) + since);
+    if (_round == null) return _endSeconds;
+    return math.max(0, _now - _launchAt);
   }
 
   void _resolve(Map<String, dynamic> round) {
@@ -268,17 +293,13 @@ class _RocketScreenState extends State<RocketScreen>
   }
 
   /// Seconds until launch, or 0 once flying.
-  double get _countdown {
-    final remaining = _round?['seconds_remaining'];
-    if (remaining == null) return 0;
-    return math.max(
-        0, asDouble(remaining) - _sinceSync.elapsedMilliseconds / 1000);
-  }
+  double get _countdown =>
+      _round == null ? 0 : math.max(0, _launchAt - _now);
 
   double get _liveMultiplier => _round == null
       ? 1
       : rocketMultiplier(
-          _flightSeconds,
+          _pressedAt ?? _flightSeconds,
           asDouble(_config?['growth_rate'], 0.15),
           asDouble(_config?['accel_exponent'], 1.25));
 
@@ -305,6 +326,7 @@ class _RocketScreenState extends State<RocketScreen>
       error = null;
     });
     try {
+      final sentAt = _now;
       final round = await postData('/api/rocket/play/', {
         'wager_amount': amount,
         if (_auto) 'auto_cashout_multiplier': target,
@@ -312,7 +334,7 @@ class _RocketScreenState extends State<RocketScreen>
       });
       GameSounds.play(GameSound.start);
       if (mounted) {
-        _fly(round);
+        _fly(round, sentAt);
         loadBalance();
       }
     } catch (e) {
@@ -328,16 +350,27 @@ class _RocketScreenState extends State<RocketScreen>
 
   Future<void> _cashOut() async {
     if (_busy || _round == null) return;
+    // React at once; the server is told when the press happened.
+    final pressed = _flightSeconds;
+    _poll?.cancel();
+    HapticFeedback.heavyImpact();
+    GameSounds.play(GameSound.stop);
     setState(() {
       _busy = true;
+      _pressedAt = pressed;
       error = null;
     });
     try {
-      final round = await postData('/api/rocket/cashout/', {});
+      final round = await postData('/api/rocket/cashout/',
+          {'pressed_elapsed_seconds': pressed.toStringAsFixed(3)});
       if (mounted) _resolve(round);
     } catch (e) {
       // Polling carries on and will report how the round ended.
       showError(e);
+      if (mounted && _round != null) {
+        setState(() => _pressedAt = null);
+        _schedulePoll();
+      }
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -437,7 +470,9 @@ class _RocketScreenState extends State<RocketScreen>
         ),
       RocketPhase.flying => (
           formatMultiplier(multiplier),
-          'In flight - cash out any time',
+          _pressedAt == null
+              ? 'In flight - cash out any time'
+              : 'Cashing out…',
           Color.lerp(Colors.white, PlayerColors.gold,
               (multiplier - 1).clamp(0.0, 1.0).toDouble())!
         ),
@@ -530,9 +565,11 @@ class _RocketScreenState extends State<RocketScreen>
                 math.sin(_time * (6 + math.min(10, _liveMultiplier * 2)))
         : 1.0;
     return Transform.scale(
-      scale: pulse,
+      scale: _pressedAt == null ? pulse : 1,
       child: PlayButton(
-        label: flying
+        label: _pressedAt != null
+            ? 'Cashing out…'
+            : flying
             ? 'Cash out ${formatPoints(asDouble(round['wager_amount']) * _liveMultiplier)} RP'
             : 'Launching…',
         color: Colors.green.shade600,
@@ -565,11 +602,17 @@ class _RocketScreenState extends State<RocketScreen>
         'The crash point is decided on the server before the round starts.',
       ],
       children: [
-        _display(),
+        ValueListenableBuilder(
+          valueListenable: _frame,
+          builder: (context, _, __) => RepaintBoundary(child: _display()),
+        ),
         ErrorBanner(error),
         if (_config == null && error != null)
           TextButton(onPressed: _load, child: const Text('Retry')),
-        _playButton(),
+        ValueListenableBuilder(
+          valueListenable: _frame,
+          builder: (context, _, __) => _playButton(),
+        ),
         const SizedBox(height: 10),
         if (_history.isNotEmpty) ...[
           _historyStrip(),
