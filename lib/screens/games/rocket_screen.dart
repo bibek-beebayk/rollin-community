@@ -1,15 +1,18 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import '../../api/api_client.dart';
 import '../../models/games.dart' show formatMultiplier;
-import '../../theme/app_theme.dart';
+import '../../theme/player_theme.dart';
 import '../../utils/format.dart';
 import '../../utils/game_sounds.dart';
 import '../../utils/json_parse.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/player_ui.dart';
 import 'game_widgets.dart';
+import 'rocket_scene.dart';
 
 /// The server's flight curve, used only to animate between polls.
 double rocketMultiplier(double seconds, double growth, double accel) =>
@@ -26,7 +29,8 @@ class RocketScreen extends StatefulWidget {
   State<RocketScreen> createState() => _RocketScreenState();
 }
 
-class _RocketScreenState extends State<RocketScreen> with GameBalance {
+class _RocketScreenState extends State<RocketScreen>
+    with GameBalance, SingleTickerProviderStateMixin, WidgetsBindingObserver {
   @override
   ApiClient get api => widget.api;
 
@@ -45,12 +49,33 @@ class _RocketScreenState extends State<RocketScreen> with GameBalance {
 
   /// Time since [_round] was last received from the server.
   final _sinceSync = Stopwatch();
-  Timer? _frame;
   Timer? _poll;
+
+  /// Redraws every frame while something is moving.
+  late final Ticker _ticker = createTicker(_onFrame);
+  Duration _lastFrame = Duration.zero;
+
+  /// Seconds of animation so far.
+  double _time = 0;
+
+  /// When the last round ended, on the [_time] clock.
+  double _endedAt = -rocketEffectSeconds;
+
+  /// What the sky showed when the last round ended.
+  double _endSeconds = 0;
+
+  /// The countdown number and milestone already announced.
+  int _lastTick = 0;
+  double _passed = 1;
+  double? _milestone;
+  double _milestoneAt = 0;
+
+  static const _milestones = [1.5, 2.0, 3.0, 5.0, 10.0, 25.0, 50.0, 100.0];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     GameSounds.load();
     loadBalance();
     _load();
@@ -59,7 +84,9 @@ class _RocketScreenState extends State<RocketScreen> with GameBalance {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _stopFlight();
+    _ticker.dispose();
     _amount.dispose();
     _target.dispose();
     super.dispose();
@@ -92,6 +119,58 @@ class _RocketScreenState extends State<RocketScreen> with GameBalance {
     }
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) GameSounds.stopEngine();
+  }
+
+  void _animate() {
+    if (_ticker.isActive) return;
+    _lastFrame = Duration.zero;
+    _ticker.start();
+  }
+
+  void _onFrame(Duration elapsed) {
+    _time += (elapsed - _lastFrame).inMicroseconds / 1e6;
+    _lastFrame = elapsed;
+    if (_round == null) {
+      // Let the crash or cash-out play out, then rest.
+      if (_time - _endedAt >= rocketEffectSeconds) _ticker.stop();
+    } else {
+      _announce();
+    }
+    setState(() {});
+  }
+
+  /// Sound and vibration for the countdown, lift-off and milestones.
+  void _announce() {
+    final countdown = _countdown;
+    if (countdown > 0) {
+      final tick = countdown.ceil();
+      if (tick != _lastTick) {
+        _lastTick = tick;
+        GameSounds.play(GameSound.tick);
+        HapticFeedback.selectionClick();
+      }
+      return;
+    }
+    if (_lastTick > 0) {
+      _lastTick = 0;
+      GameSounds.startEngine();
+      HapticFeedback.heavyImpact();
+    }
+    final multiplier = _liveMultiplier;
+    final reached = _milestones.lastWhere((m) => m <= multiplier,
+        orElse: () => 1);
+    if (reached > _passed) {
+      _passed = reached;
+      _milestone = reached;
+      _milestoneAt = _time;
+      GameSounds.play(GameSound.milestone);
+      HapticFeedback.mediumImpact();
+    }
+  }
+
   void _sync(Map<String, dynamic> round) {
     _round = round;
     _sinceSync
@@ -105,18 +184,21 @@ class _RocketScreenState extends State<RocketScreen> with GameBalance {
       _result = null;
       _sync(round);
     });
-    _frame = Timer.periodic(const Duration(milliseconds: 50), (_) {
-      if (mounted) setState(() {});
-    });
+    // Rejoining a flight shouldn't replay what already happened.
+    _milestone = null;
+    _lastTick = 0;
+    _passed = _milestones.lastWhere((m) => m <= _liveMultiplier,
+        orElse: () => 1);
+    if (_countdown <= 0) GameSounds.startEngine();
+    _animate();
     _schedulePoll();
   }
 
   void _stopFlight() {
-    _frame?.cancel();
     _poll?.cancel();
-    _frame = null;
     _poll = null;
     _sinceSync.stop();
+    GameSounds.stopEngine();
   }
 
   void _schedulePoll() {
@@ -140,6 +222,8 @@ class _RocketScreenState extends State<RocketScreen> with GameBalance {
           return;
         }
         _sync(latest);
+        GameSounds.revEngine(
+            1 + math.min(1.0, math.log(_liveMultiplier) / math.log(20)));
       } catch (e) {
         debugPrint('Rocket poll failed: $e');
         if (!mounted || _round?['round_id'] != id) return;
@@ -148,11 +232,33 @@ class _RocketScreenState extends State<RocketScreen> with GameBalance {
     });
   }
 
+  /// Seconds since lift-off.
+  double get _flightSeconds {
+    final round = _round;
+    if (round == null) return _endSeconds;
+    final since = _sinceSync.elapsedMilliseconds / 1000;
+    final remaining = round['seconds_remaining'];
+    return math.max(
+        0,
+        remaining != null
+            ? since - asDouble(remaining)
+            : asDouble(round['elapsed_seconds']) + since);
+  }
+
   void _resolve(Map<String, dynamic> round) {
+    _endSeconds = _flightSeconds;
     _stopFlight();
     final won = round['status'] == 'cashed_out';
-    GameSounds.play(won ? GameSound.bigWin : GameSound.lose);
-    HapticFeedback.mediumImpact();
+    if (won) {
+      GameSounds.play(GameSound.bigWin);
+      HapticFeedback.mediumImpact();
+    } else {
+      GameSounds.explode();
+      HapticFeedback.vibrate();
+    }
+    _endedAt = _time;
+    _milestone = null;
+    _animate();
     setState(() {
       _round = null;
       _result = round;
@@ -169,17 +275,12 @@ class _RocketScreenState extends State<RocketScreen> with GameBalance {
         0, asDouble(remaining) - _sinceSync.elapsedMilliseconds / 1000);
   }
 
-  double get _liveMultiplier {
-    final round = _round;
-    if (round == null) return 1;
-    final since = _sinceSync.elapsedMilliseconds / 1000;
-    final remaining = round['seconds_remaining'];
-    final elapsed = remaining != null
-        ? since - asDouble(remaining)
-        : asDouble(round['elapsed_seconds']) + since;
-    return rocketMultiplier(elapsed, asDouble(_config?['growth_rate'], 0.15),
-        asDouble(_config?['accel_exponent'], 1.25));
-  }
+  double get _liveMultiplier => _round == null
+      ? 1
+      : rocketMultiplier(
+          _flightSeconds,
+          asDouble(_config?['growth_rate'], 0.15),
+          asDouble(_config?['accel_exponent'], 1.25));
 
   Future<void> _launch() async {
     final amount = double.tryParse(_amount.text.trim()) ?? 0;
@@ -244,58 +345,198 @@ class _RocketScreenState extends State<RocketScreen> with GameBalance {
   Widget _display() {
     final flying = _round != null && _countdown <= 0;
     final result = _result;
-    final String headline;
-    final String caption;
-    var color = Colors.white;
-    var height = 0.0;
-    if (_round != null && !flying) {
-      headline = '${_countdown.ceil()}';
-      caption = 'Launching soon';
-    } else if (flying) {
-      final multiplier = _liveMultiplier;
-      headline = formatMultiplier(multiplier);
-      caption = 'In flight - cash out any time';
-      color = AppTheme.accent;
-      height = math.min(1, math.log(multiplier) / math.log(20));
+    final RocketPhase phase;
+    final double multiplier;
+    if (_round != null) {
+      phase = flying ? RocketPhase.flying : RocketPhase.countdown;
+      multiplier = _liveMultiplier;
     } else if (result != null) {
-      final won = result['status'] == 'cashed_out';
-      headline = formatMultiplier(asDouble(result['multiplier']));
-      caption = won
-          ? 'Cashed out ${formatPoints(asDouble(result['payout_amount']))} RP'
-          : 'Crashed!';
-      color = won ? Colors.greenAccent : Colors.redAccent;
+      phase = result['status'] == 'cashed_out'
+          ? RocketPhase.won
+          : RocketPhase.crashed;
+      multiplier = asDouble(result['multiplier'], 1);
     } else {
-      headline = '1.00x';
-      caption = 'Ready to launch';
+      phase = RocketPhase.idle;
+      multiplier = 1;
     }
-    final crashed = result?['status'] == 'crashed';
+    final height = (MediaQuery.of(context).size.height * 0.46)
+        .clamp(300.0, 440.0)
+        .toDouble();
 
-    return Panel(
-      padding: EdgeInsets.zero,
-      child: SizedBox(
-        height: 230,
-        child: Stack(
-          children: [
-            Align(
-              alignment: Alignment(-0.7 + height * 1.4, 0.85 - height * 1.6),
-              child: Text(crashed ? '💥' : '🚀',
-                  style: const TextStyle(fontSize: 40)),
-            ),
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(headline,
-                      style: TextStyle(
-                          fontSize: 48,
-                          fontWeight: FontWeight.bold,
-                          color: color)),
-                  Text(caption, style: TextStyle(color: color)),
-                ],
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      height: height,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24)),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+            color: switch (phase) {
+              RocketPhase.crashed => Colors.redAccent,
+              RocketPhase.won => Colors.greenAccent,
+              _ => PlayerColors.border,
+            },
+            width: 1.5),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: CustomPaint(
+              painter: RocketScene(
+                phase: phase,
+                multiplier: multiplier,
+                flightSeconds: _flightSeconds,
+                time: _time,
+                effectAge: _time - _endedAt,
+                calm: MediaQuery.of(context).disableAnimations,
               ),
             ),
+          ),
+          Positioned(
+            left: 12,
+            right: 12,
+            top: 46,
+            child: _readout(phase, multiplier),
+          ),
+          if (flying)
+            Positioned(
+              left: 12,
+              top: 12,
+              child: TagPill(flightStage(multiplier), color: Colors.black45),
+            ),
+          if (flying && _milestone != null && _time - _milestoneAt < 1.1)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 24,
+              child: Center(
+                child: Transform.scale(
+                  scale: Curves.elasticOut.transform(
+                      ((_time - _milestoneAt) * 2).clamp(0.0, 1.0).toDouble()),
+                  child: TagPill(
+                      '${_milestone! == _milestone!.roundToDouble() ? _milestone!.round() : _milestone}x passed!',
+                      color: PlayerColors.gold,
+                      textColor: PlayerColors.onGold),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The big figure over the sky.
+  Widget _readout(RocketPhase phase, double multiplier) {
+    final result = _result;
+    const shadow = [Shadow(blurRadius: 18, color: Colors.black87)];
+    final (headline, caption, color) = switch (phase) {
+      RocketPhase.countdown => (
+          '${_countdown.ceil()}',
+          'Get ready…',
+          Colors.white
+        ),
+      RocketPhase.flying => (
+          formatMultiplier(multiplier),
+          'In flight - cash out any time',
+          Color.lerp(Colors.white, PlayerColors.gold,
+              (multiplier - 1).clamp(0.0, 1.0).toDouble())!
+        ),
+      RocketPhase.won => (
+          formatMultiplier(multiplier),
+          'Cashed out ${formatPoints(asDouble(result?['payout_amount']))} RP',
+          Colors.greenAccent
+        ),
+      RocketPhase.crashed => (
+          formatMultiplier(multiplier),
+          'Crashed!',
+          Colors.redAccent
+        ),
+      RocketPhase.idle => ('1.00x', 'Ready to launch', Colors.white),
+    };
+    // The countdown number drops in afresh each second.
+    final pop = phase == RocketPhase.countdown
+        ? 1 + (_countdown.ceil() - _countdown).clamp(0.0, 1.0) * -0.35 + 0.35
+        : 1.0;
+
+    return Column(
+      children: [
+        Transform.scale(
+          scale: pop.toDouble(),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(headline,
+                style: displayStyle(context, 60, color: color)
+                    .copyWith(shadows: shadow)),
+          ),
+        ),
+        Text(caption,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                color: color,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                shadows: shadow)),
+      ],
+    );
+  }
+
+  /// Recent results, newest first.
+  Widget _historyStrip() => SizedBox(
+        height: 30,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (final item in _history)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Center(
+                  child: TagPill(
+                    formatMultiplier(asDouble(item['result_multiplier'])),
+                    color: (item['status'] == 'cashed_out'
+                            ? Colors.greenAccent
+                            : Colors.redAccent)
+                        .withValues(alpha: 0.16),
+                    textColor: item['status'] == 'cashed_out'
+                        ? Colors.greenAccent
+                        : Colors.redAccent,
+                  ),
+                ),
+              ),
           ],
         ),
+      );
+
+  Widget _playButton() {
+    final round = _round;
+    if (round == null) {
+      return SizedBox(
+        width: double.infinity,
+        child: GoldButton(
+          _busy
+              ? 'Placing…'
+              : _result == null
+                  ? 'Launch'
+                  : 'Launch again',
+          large: true,
+          onPressed: _config != null && !_busy ? _launch : null,
+        ),
+      );
+    }
+    final flying = _countdown <= 0;
+    // The button breathes faster and faster as there's more to lose.
+    final pulse = flying
+        ? 1 +
+            0.018 *
+                math.sin(_time * (6 + math.min(10, _liveMultiplier * 2)))
+        : 1.0;
+    return Transform.scale(
+      scale: pulse,
+      child: PlayButton(
+        label: flying
+            ? 'Cash out ${formatPoints(asDouble(round['wager_amount']) * _liveMultiplier)} RP'
+            : 'Launching…',
+        color: Colors.green.shade600,
+        onPressed: flying && !_busy ? _cashOut : null,
       ),
     );
   }
@@ -303,7 +544,6 @@ class _RocketScreenState extends State<RocketScreen> with GameBalance {
   @override
   Widget build(BuildContext context) {
     final round = _round;
-    final flying = round != null && _countdown <= 0;
     final locked = _busy || round != null;
     final quick = [
       for (final a in (_config?['wager_quick_amounts'] as List? ?? []))
@@ -326,78 +566,56 @@ class _RocketScreenState extends State<RocketScreen> with GameBalance {
       ],
       children: [
         _display(),
-        if (_history.isNotEmpty)
-          SizedBox(
-            height: 36,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final item in _history)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: Text(
-                      formatMultiplier(asDouble(item['result_multiplier'])),
-                      style: TextStyle(
-                        color: item['status'] == 'cashed_out'
-                            ? Colors.greenAccent
-                            : Colors.redAccent,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
         ErrorBanner(error),
         if (_config == null && error != null)
           TextButton(onPressed: _load, child: const Text('Retry')),
-        if (round != null)
-          PlayButton(
-            label: flying
-                ? 'Cash out ${formatPoints(asDouble(round['wager_amount']) * _liveMultiplier)} RP'
-                : 'Launching…',
-            color: Colors.green.shade700,
-            onPressed: flying && !_busy ? _cashOut : null,
-          )
-        else
-          PlayButton(
-            label: _busy ? 'Placing…' : 'Launch',
-            onPressed: _config != null && !_busy ? _launch : null,
-          ),
-        const SizedBox(height: 12),
-        AmountInput(
-          controller: _amount,
-          quickAmounts: quick,
-          enabled: !locked,
-          onChanged: () => setState(() => error = null),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Auto cash out'),
-          value: _auto,
-          onChanged: locked ? null : (v) => setState(() => _auto = v),
-        ),
-        if (_auto) ...[
-          TextField(
-            controller: _target,
-            enabled: !locked,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-                labelText: 'Cash out at (x)', isDense: true),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
+        _playButton(),
+        const SizedBox(height: 10),
+        if (_history.isNotEmpty) ...[
+          _historyStrip(),
+          const SizedBox(height: 10),
+        ],
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final target in targets)
-                ActionChip(
-                  label: Text('${target}x'),
-                  onPressed: locked ? null : () => _target.text = target,
+              AmountInput(
+                controller: _amount,
+                quickAmounts: quick,
+                enabled: !locked,
+                onChanged: () => setState(() => error = null),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Auto cash out'),
+                value: _auto,
+                onChanged: locked ? null : (v) => setState(() => _auto = v),
+              ),
+              if (_auto) ...[
+                TextField(
+                  controller: _target,
+                  enabled: !locked,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                      labelText: 'Cash out at (x)', isDense: true),
                 ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final target in targets)
+                      ActionChip(
+                        label: Text('${target}x'),
+                        onPressed:
+                            locked ? null : () => _target.text = target,
+                      ),
+                  ],
+                ),
+              ],
             ],
           ),
-        ],
+        ),
       ],
     );
   }
