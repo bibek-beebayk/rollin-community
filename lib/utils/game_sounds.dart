@@ -69,6 +69,15 @@ Uint8List buildRumbleWav() {
   }));
 }
 
+/// Fast soft clicks, like reels turning, that loop cleanly.
+Uint8List buildReelWav() {
+  const perClick = 1575, clicks = 7;
+  return _wav(List.generate(perClick * clicks, (i) {
+    final t = (i % perClick) / 22050;
+    return math.sin(2 * math.pi * 620 * t) * math.exp(-t * 180) * 0.4;
+  }));
+}
+
 /// A burst of noise that dies away.
 Uint8List buildBoomWav() {
   const length = 17640;
@@ -142,13 +151,19 @@ class GameSounds {
     ).build());
 
   /// Starts the looping engine noise, or does nothing if it's running.
-  static Future<void> startEngine() async {
+  static Future<void> startEngine() => _startLoop(buildRumbleWav);
+
+  /// The rattle of spinning reels. [stopEngine] ends it too.
+  static Future<void> startReels() => _startLoop(buildReelWav);
+
+  static Future<void> _startLoop(Uint8List Function() sound) async {
     if (!available || muted.value || _engineOn) return;
     _engineOn = true;
     try {
       final player = _engine ??= _newPlayer();
       await player.setReleaseMode(ReleaseMode.loop);
-      await player.play(BytesSource(buildRumbleWav(), mimeType: 'audio/wav'),
+      await player.setPlaybackRate(1);
+      await player.play(BytesSource(sound(), mimeType: 'audio/wav'),
           volume: 0.5);
       // Stopped while it was still loading.
       if (!_engineOn) await player.stop();

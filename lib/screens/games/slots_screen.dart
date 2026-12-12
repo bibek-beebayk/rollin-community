@@ -1,22 +1,17 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import '../../api/api_client.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/player_theme.dart';
 import '../../utils/format.dart';
 import '../../utils/game_sounds.dart';
 import '../../utils/json_parse.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/player_ui.dart';
 import 'game_widgets.dart';
-
-const _glyphs = {
-  'coin': '🪙',
-  'gem': '💎',
-  'cards': '🃏',
-  'bell': '🔔',
-  'crown': '👑',
-  'seven': '7️⃣',
-};
+import 'slots_machine.dart';
 
 class SlotsScreen extends StatefulWidget {
   final ApiClient api;
@@ -27,7 +22,8 @@ class SlotsScreen extends StatefulWidget {
   State<SlotsScreen> createState() => _SlotsScreenState();
 }
 
-class _SlotsScreenState extends State<SlotsScreen> with GameBalance {
+class _SlotsScreenState extends State<SlotsScreen>
+    with GameBalance, SingleTickerProviderStateMixin, WidgetsBindingObserver {
   @override
   ApiClient get api => widget.api;
 
@@ -35,24 +31,51 @@ class _SlotsScreenState extends State<SlotsScreen> with GameBalance {
   Map<String, dynamic>? _config;
   List<Map<String, dynamic>> _history = [];
 
-  /// `_grid[reel][row]`, row 0 at the top.
-  List<List<String>> _grid = const [
-    ['coin', 'gem', 'bell'],
-    ['seven', 'seven', 'seven'],
-    ['cards', 'crown', 'coin'],
+  /// Top to bottom on each reel.
+  late final List<SlotReel> _reels = [
+    for (final shown in const [
+      ['coin', 'gem', 'bell'],
+      ['seven', 'seven', 'seven'],
+      ['cards', 'crown', 'coin'],
+    ])
+      SlotReel(shown, _random)
   ];
 
-  /// Reels that have come to rest during the current spin.
-  int _stopped = 3;
-  Set<String> _winningCells = {};
+  /// Redraws every frame while something is moving.
+  late final Ticker _ticker = createTicker(_onFrame);
+  Duration _lastFrame = Duration.zero;
+  double _time = 0;
+
+  /// Completes when the last reel stops.
+  Completer<void>? _landed;
+  Set<String> _teaseCells = {};
+  int? _teaseReel;
+  String? _teaseText;
+
+  /// The last win: its lines, size and when it happened on the [_time] clock.
+  List<Map<String, dynamic>> _wins = [];
+  double _payout = 0;
+  double _multiplier = 0;
+  double _wonAt = -10;
+
   String? _result;
   int _wager = 1;
   bool _busy = false;
   int _autoLeft = 0;
 
+  static const _celebration = 3.0;
+  static const _lineNames = [
+    'Middle row',
+    'Top row',
+    'Bottom row',
+    'V shape',
+    'Peak shape'
+  ];
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     GameSounds.load();
     loadBalance();
     _loadConfig();
@@ -62,7 +85,75 @@ class _SlotsScreenState extends State<SlotsScreen> with GameBalance {
   @override
   void dispose() {
     _autoLeft = 0;
+    WidgetsBinding.instance.removeObserver(this);
+    GameSounds.stopEngine();
+    _ticker.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) GameSounds.stopEngine();
+  }
+
+  void _animate() {
+    if (_ticker.isActive) return;
+    _lastFrame = Duration.zero;
+    _ticker.start();
+  }
+
+  void _onFrame(Duration elapsed) {
+    final dt = (elapsed - _lastFrame).inMicroseconds / 1e6;
+    _lastFrame = elapsed;
+    _time += dt;
+    for (var i = 0; i < _reels.length; i++) {
+      if (!_reels[i].tick(_time, dt)) continue;
+      GameSounds.play(GameSound.stop);
+      HapticFeedback.lightImpact();
+    }
+    if (!_reels.any((r) => r.moving)) {
+      final landed = _landed;
+      _landed = null;
+      if (landed != null) {
+        GameSounds.stopEngine();
+        landed.complete();
+      } else if (!_busy && _time - _wonAt >= _celebration) {
+        _ticker.stop();
+      }
+    }
+    setState(() {});
+  }
+
+  /// Stops the reels left to right on [grid], `grid[reel][row]`.
+  Future<void> _land(List<List<String>> grid, {bool suspense = true}) {
+    final tease = suspense ? _findTease(grid) : <String>{};
+    for (var i = 0; i < 3; i++) {
+      final extra = i == 2 && tease.isNotEmpty ? 1.3 : 0.0;
+      _reels[i].land(grid[i], _time, 0.7 + i * 0.4 + extra);
+    }
+    if (tease.isNotEmpty) {
+      _teaseCells = tease;
+      _teaseReel = 2;
+    }
+    return (_landed = Completer<void>()).future;
+  }
+
+  /// The cells on the first two reels that line up for a big prize.
+  Set<String> _findTease(List<List<String>> grid) {
+    final table = asMap(_config?['paytable']);
+    final cells = <String>{};
+    String? best;
+    for (final line in _paylines) {
+      final symbol = grid[0][line[0]];
+      if (grid[1][line[1]] != symbol || asDouble(table[symbol]) < 10) continue;
+      cells.addAll(['0-${line[0]}', '1-${line[1]}']);
+      if (best == null || asDouble(table[symbol]) > asDouble(table[best])) {
+        best = symbol;
+      }
+    }
+    _teaseText =
+        best == null ? null : 'One more ${slotGlyphs[best]} for ${formatPoints(asDouble(table[best]))}x…';
+    return cells;
   }
 
   Future<void> _loadConfig() async {
@@ -108,98 +199,87 @@ class _SlotsScreenState extends State<SlotsScreen> with GameBalance {
       });
       return;
     }
+    final before = [
+      for (final reel in _reels)
+        [for (var row = 0; row < 3; row++) reel.symbol(reel.offset.round() + row)]
+    ];
     setState(() {
       _busy = true;
       error = null;
       _result = null;
-      _winningCells = {};
+      _wins = [];
+      _wonAt = -10;
+      _teaseCells = {};
+      _teaseReel = null;
+      _teaseText = null;
+      for (final reel in _reels) {
+        reel.spin();
+      }
     });
-    GameSounds.play(GameSound.start);
+    _animate();
+    HapticFeedback.mediumImpact();
+    GameSounds.startReels();
 
     final Map<String, dynamic> round;
+    final List<List<String>> grid;
     try {
       round = await postData('/api/slots/play/',
           {'wager': _wager, 'client_request_id': newRequestId('slots')});
+      grid = [
+        for (final reel in (round['grid'] as List? ?? []))
+          [for (final symbol in reel as List) symbol.toString()]
+      ];
+      if (grid.length != 3) throw const FormatException('No reels in result');
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _autoLeft = 0;
-        });
-      }
+      if (!mounted) return;
+      _autoLeft = 0;
+      await _land(before, suspense: false);
+      if (mounted) setState(() => _busy = false);
       showError(e);
       return;
     }
     if (!mounted) return;
-    await _animate([
-      for (final reel in (round['grid'] as List? ?? []))
-        [for (final symbol in reel as List) symbol.toString()]
-    ]);
+    await _land(grid);
     if (!mounted) return;
     _reveal(round);
 
     if (_autoLeft > 0) {
       setState(() => _autoLeft--);
       if (_autoLeft > 0) {
-        await Future<void>.delayed(const Duration(milliseconds: 1100));
+        await Future<void>.delayed(
+            Duration(milliseconds: _wins.isEmpty ? 900 : 2200));
         if (mounted && _autoLeft > 0) _spin();
       }
     }
   }
 
-  /// Shuffles the reels, stopping them left to right on the server's result.
-  Future<void> _animate(List<List<String>> result) async {
-    if (result.length != 3) return;
-    final symbols = _glyphs.keys.toList();
-    setState(() => _stopped = 0);
-    for (var frame = 1; frame <= 18; frame++) {
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-      if (!mounted) return;
-      final stopped = frame >= 18
-          ? 3
-          : frame >= 14
-              ? 2
-              : frame >= 10
-                  ? 1
-                  : 0;
-      if (stopped > _stopped) GameSounds.play(GameSound.stop);
-      setState(() {
-        _stopped = stopped;
-        _grid = [
-          for (var reel = 0; reel < 3; reel++)
-            reel < stopped
-                ? result[reel]
-                : List.generate(
-                    3, (_) => symbols[_random.nextInt(symbols.length)])
-        ];
-      });
-    }
-  }
-
   void _reveal(Map<String, dynamic> round) {
     final multiplier = asDouble(round['total_multiplier']);
-    final paylines = _paylines;
-    final cells = <String>{};
-    for (final line in asList(round['winning_lines'], (m) => m)) {
-      final index = asInt(line['line_index']);
-      if (index < paylines.length) {
-        for (var reel = 0; reel < paylines[index].length; reel++) {
-          cells.add('$reel-${paylines[index][reel]}');
-        }
-      }
-    }
+    final big = multiplier >= 15;
     GameSounds.play(multiplier <= 0
         ? GameSound.lose
-        : multiplier >= 15
+        : big
             ? GameSound.bigWin
             : GameSound.win);
+    if (multiplier > 0) {
+      big ? HapticFeedback.vibrate() : HapticFeedback.heavyImpact();
+    }
     setState(() {
       _busy = false;
-      _winningCells = cells;
-      _result = multiplier > 0
-          ? '${multiplier >= 15 ? 'Big win!' : 'You won'} ${formatPoints(asDouble(round['payout']))} RP'
-          : 'No win this time';
+      _teaseCells = {};
+      _teaseReel = null;
+      _teaseText = null;
+      _multiplier = multiplier;
+      _payout = asDouble(round['payout']);
+      if (multiplier > 0) {
+        _wins = asList(round['winning_lines'], (m) => m);
+        _wonAt = _time;
+        _result = big ? 'Big win!' : 'You won';
+      } else {
+        _result = 'No win this time';
+      }
     });
+    _animate();
     applyBalance(round['balance']);
     _loadHistory();
   }
@@ -215,35 +295,56 @@ class _SlotsScreenState extends State<SlotsScreen> with GameBalance {
     _spin();
   }
 
-  Widget _reel(int reel) => Expanded(
-        child: Column(
-          children: [
-            for (var row = 0; row < 3; row++)
-              Container(
-                height: 84,
-                margin: const EdgeInsets.all(4),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: _winningCells.contains('$reel-$row')
-                      ? AppTheme.accent.withValues(alpha: 0.3)
-                      : AppTheme.background,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    width: 2,
-                    color: _winningCells.contains('$reel-$row')
-                        ? AppTheme.accent
-                        : Colors.transparent,
-                  ),
-                ),
-                child: Opacity(
-                  opacity: reel < _stopped ? 1 : 0.5,
-                  child: Text(_glyphs[_grid[reel][row]] ?? '?',
-                      style: const TextStyle(fontSize: 40)),
-                ),
-              ),
-          ],
-        ),
-      );
+  /// The words under the machine.
+  Widget _banner() {
+    final age = _time - _wonAt;
+    String title = 'Line up three to win';
+    String? detail;
+    var color = PlayerColors.muted;
+    var size = 18.0;
+
+    if (_teaseText != null && _reels[2].moving && !_reels[1].moving) {
+      title = _teaseText!;
+      color = PlayerColors.gold;
+      size = 22;
+    } else if (_busy) {
+      title = 'Good luck…';
+    } else if (_wins.isNotEmpty) {
+      // The amount counts up.
+      final counted = _payout *
+          Curves.easeOut.transform((age / 1.1).clamp(0.0, 1.0).toDouble());
+      title = '$_result ${formatPoints(age >= 1.1 ? _payout : counted.floorToDouble())} RP';
+      color = PlayerColors.gold;
+      size = _multiplier >= 15 ? 32 : 26;
+      final line = _wins[(age.clamp(0, 1e6) / 0.8).floor() % _wins.length];
+      final index = asInt(line['line_index']);
+      detail = [
+        if (index < _lineNames.length) _lineNames[index],
+        if (_wins.length > 1) '${_wins.length} lines',
+        '${formatPoints(_multiplier)}x total',
+      ].join(' · ');
+    } else if (_result != null) {
+      title = _result!;
+    }
+
+    return SizedBox(
+      height: 68,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(title,
+                style: displayStyle(context, size, color: color)),
+          ),
+          if (detail != null)
+            Text(detail,
+                style: const TextStyle(
+                    color: PlayerColors.muted, fontSize: 12)),
+        ],
+      ),
+    );
+  }
 
   Widget _paytable() {
     final labels = {
@@ -261,7 +362,7 @@ class _SlotsScreenState extends State<SlotsScreen> with GameBalance {
             padding: const EdgeInsets.symmetric(vertical: 3),
             child: Row(
               children: [
-                Text(_glyphs[entry.key] ?? '?',
+                Text(slotGlyphs[entry.key] ?? '?',
                     style: const TextStyle(fontSize: 22)),
                 const SizedBox(width: 10),
                 Expanded(child: Text(labels[entry.key] ?? entry.key)),
@@ -288,7 +389,7 @@ class _SlotsScreenState extends State<SlotsScreen> with GameBalance {
                             height: 14,
                             margin: const EdgeInsets.all(1),
                             color: _paylines[i][reel] == row
-                                ? AppTheme.accent
+                                ? PlayerColors.gold
                                 : Colors.white12,
                           ),
                       ],
@@ -307,53 +408,87 @@ class _SlotsScreenState extends State<SlotsScreen> with GameBalance {
   Widget build(BuildContext context) {
     final ready = _config != null;
     final locked = _busy || _autoLeft > 0;
-    return GameScaffold(
-      title: 'Rollin 3x3',
-      balance: balance,
-      rulesTitle: 'Rollin 3x3 rules',
-      rules: const [
-        'Choose your wager (the total for the spin, not per line) and press Spin.',
-        'A payline pays when all 3 of its positions show the same symbol.',
-        'Several paylines can win on one spin, and their payouts add up.',
-      ],
-      rulesExtra: ready ? _paytable() : null,
+    final paylines = _paylines;
+    final age = _time - _wonAt;
+    final won = _wins.isNotEmpty;
+    final table = asMap(_config?['paytable']);
+
+    return Stack(
       children: [
-        Panel(
-          padding: const EdgeInsets.all(8),
-          child: Row(children: [_reel(0), _reel(1), _reel(2)]),
+        GameScaffold(
+          title: 'Rollin 3x3',
+          balance: balance,
+          rulesTitle: 'Rollin 3x3 rules',
+          rules: const [
+            'Choose your wager (the total for the spin, not per line) and press Spin.',
+            'A payline pays when all 3 of its positions show the same symbol.',
+            'Several paylines can win on one spin, and their payouts add up.',
+          ],
+          rulesExtra: ready ? _paytable() : null,
+          children: [
+            SlotMachine(
+              reels: _reels,
+              time: _time,
+              winningLines: [
+                for (final line in _wins)
+                  if (asInt(line['line_index']) < paylines.length)
+                    paylines[asInt(line['line_index'])]
+              ],
+              teaseCells: _teaseCells,
+              teaseReel: _reels[1].moving ? null : _teaseReel,
+              winAge: won ? age : null,
+            ),
+            _banner(),
+            ErrorBanner(error),
+            if (!ready && error != null)
+              TextButton(onPressed: _loadConfig, child: const Text('Retry')),
+            ChoiceRow<int>(
+              label: 'Wager (RP)',
+              options: _presets,
+              selected: _wager,
+              text: (v) => '$v',
+              onChanged: locked ? null : (v) => setState(() => _wager = v),
+            ),
+            GoldButton(
+              _busy ? 'Spinning…' : 'SPIN',
+              large: true,
+              onPressed: ready && !locked ? _spin : null,
+            ),
+            TextButton(
+              onPressed: ready && (_autoLeft > 0 || !_busy)
+                  ? _toggleAutoplay
+                  : null,
+              child: Text(
+                  _autoLeft > 0 ? 'Stop autoplay ($_autoLeft)' : 'Autoplay'),
+            ),
+            if (table.isNotEmpty)
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 6,
+                runSpacing: 8,
+                children: [
+                  for (final entry in table.entries)
+                    TagPill(
+                      '${slotGlyphs[entry.key] ?? '?'} ${formatPoints(asDouble(entry.value))}x',
+                      color: PlayerColors.raised,
+                    ),
+                ],
+              ),
+            if (_history.isNotEmpty) ...[
+              const SectionTitle('Recent spins'),
+              for (final round in _history.take(10)) _historyRow(round),
+            ],
+          ],
         ),
-        SizedBox(
-          height: 28,
-          child: Text(_result ?? '',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.accent)),
-        ),
-        ErrorBanner(error),
-        if (!ready && error != null)
-          TextButton(onPressed: _loadConfig, child: const Text('Retry')),
-        ChoiceRow<int>(
-          label: 'Wager (RP)',
-          options: _presets,
-          selected: _wager,
-          text: (v) => '$v',
-          onChanged: locked ? null : (v) => setState(() => _wager = v),
-        ),
-        PlayButton(
-          label: _busy ? 'Spinning…' : 'SPIN',
-          onPressed: ready && !locked ? _spin : null,
-        ),
-        TextButton(
-          onPressed:
-              ready && (_autoLeft > 0 || !_busy) ? _toggleAutoplay : null,
-          child: Text(_autoLeft > 0 ? 'Stop autoplay ($_autoLeft)' : 'Autoplay'),
-        ),
-        if (_history.isNotEmpty) ...[
-          const SectionTitle('Recent spins'),
-          for (final round in _history.take(10)) _historyRow(round),
-        ],
+        if (won && age < CoinBurst.seconds)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter:
+                    CoinBurst(age: age, count: _multiplier >= 15 ? 90 : 34),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -369,7 +504,7 @@ class _SlotsScreenState extends State<SlotsScreen> with GameBalance {
           if (at != null)
             Text(formatRelativeTime(at, DateTime.now()),
                 style: const TextStyle(
-                    color: AppTheme.textSecondary, fontSize: 12)),
+                    color: PlayerColors.muted, fontSize: 12)),
           const SizedBox(width: 12),
           Text('${formatSignedPoints(net)} RP',
               style: TextStyle(
