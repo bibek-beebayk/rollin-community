@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -27,6 +28,8 @@ class AppDistribution {
       MethodChannel('com.hirollin.community/app_distribution');
 
   static Future<bool> shouldUseCustomUpdate() async {
+    // The update is an APK download, so it only applies to Android.
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
     try {
       final flavor = await _channel.invokeMethod<String>('getFlavor');
       final normalized = (flavor ?? '').toLowerCase().trim();
@@ -35,7 +38,7 @@ class AppDistribution {
       // Direct flavor (or unknown): keep custom update behavior.
       return true;
     } catch (_) {
-      // Safe fallback for non-Android/any channel failure.
+      // Channel failure on Android: keep custom update behavior.
       return true;
     }
   }

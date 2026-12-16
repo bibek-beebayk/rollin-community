@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
 import '../models/user.dart';
 import '../models/app_version.dart';
 import '../services/google_auth.dart';
 import '../services/notification_service.dart';
+import '../utils/app_update.dart';
 
 class AuthProvider with ChangeNotifier {
+  static const _skippedVersionKey = 'skipped_app_version';
+
   final ApiClient _apiClient = ApiClient();
   User? _user;
   bool _isLoading = false; // default to false
@@ -77,18 +81,16 @@ class AuthProvider with ChangeNotifier {
       _latestVersion = AppVersion.fromJson(data);
 
       final packageInfo = await PackageInfo.fromPlatform();
-      final backendVersion = _latestVersion!.versionCode;
+      final prefs = await SharedPreferences.getInstance();
+      final shouldPrompt = shouldPromptForUpdate(
+        _latestVersion!,
+        localVersion: packageInfo.version,
+        localBuild: packageInfo.buildNumber,
+        skippedVersion: prefs.getString(_skippedVersionKey),
+      );
 
-      String localVersionToCompare = packageInfo.version;
-      if (backendVersion.contains('+') && packageInfo.buildNumber.isNotEmpty) {
-        localVersionToCompare = '${packageInfo.version}+${packageInfo.buildNumber}';
-      }
-
-      final shouldForceUpdate = backendVersion != localVersionToCompare &&
-          _latestVersion!.versionCode != '1.0.0+1';
-
-      if (shouldForceUpdate != _needsUpdate) {
-        _needsUpdate = shouldForceUpdate;
+      if (shouldPrompt != _needsUpdate) {
+        _needsUpdate = shouldPrompt;
         notifyListeners();
       }
     } catch (e) {
@@ -172,6 +174,16 @@ class AuthProvider with ChangeNotifier {
     _isInitializing = true;
     notifyListeners();
     try {
+      final version = _latestVersion?.versionCode;
+      if (version != null) {
+        // A failed save only means the prompt returns next launch.
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_skippedVersionKey, version);
+        } catch (e) {
+          debugPrint('Failed to save skipped version: $e');
+        }
+      }
       // Resume the boot sequence by skipping the version check
       await _finishBootSequence();
     } catch (e) {
