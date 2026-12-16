@@ -21,6 +21,7 @@ import '../../services/xp_service.dart';
 import '../../theme/player_theme.dart';
 import '../../utils/format.dart';
 import '../../utils/json_parse.dart';
+import '../../widgets/home_announcements.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/player_ui.dart';
 import '../../widgets/rank_badge.dart';
@@ -122,6 +123,7 @@ class _PlayerHomeViewState extends State<PlayerHomeView> {
             children: [
               IntroVideoCard(api: _api, userId: user.id),
               if (!user.hasUsablePassword) _passwordNotice(),
+              HomeAnnouncements(api: _api, generation: _generation),
               _hero(user),
               IntrinsicHeight(
                 child: Row(

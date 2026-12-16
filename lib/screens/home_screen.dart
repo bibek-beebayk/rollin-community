@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/home_announcements.dart';
 import '../models/event.dart';
 import '../models/post.dart';
 import '../services/event_service.dart';
@@ -29,6 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoadingPosts = true;
   Map<String, dynamic>? _homeInfo;
   bool _isLoadingHomeInfo = true;
+  int _announcementsGeneration = 0;
 
   @override
   void initState() {
@@ -88,6 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _onRefresh() async {
+    setState(() => _announcementsGeneration++);
     // Optional: Only show loading indicators if desired,
     // but RefreshIndicator already has a spinner.
     await Future.wait([
@@ -232,6 +235,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   _buildProfileCard(context, user),
                   const SizedBox(height: 16),
+                  HomeAnnouncements(
+                    api: context.read<AuthProvider>().apiClient,
+                    generation: _announcementsGeneration,
+                  ),
                   if ((user?.userType ?? '').toString().toLowerCase() == 'player') ...[
                     _buildFindAgentsCard(context),
                     const SizedBox(height: 16),
